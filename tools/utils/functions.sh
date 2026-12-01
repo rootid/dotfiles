@@ -132,7 +132,7 @@ function go_freedom_youtube() {
    go_block_dns $HOME/.dns-block-youtube
 }
 
-CHROME_APP="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+export CHROME_APP="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PROFILES="$HOME/Library/Application Support/Google/Chrome/Local State"
 
 function go_chrome_open_vanilla() {

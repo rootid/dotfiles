@@ -257,6 +257,24 @@ if command -v ccusage >/dev/null 2>&1 && [ "$HAS_JQ" -eq 1 ]; then
   fi
 fi
 
+# ---- native rate limits (5-hour session + weekly), no ccusage needed ----
+limits_line=""
+if [ "$HAS_JQ" -eq 1 ]; then
+  five_used=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty' 2>/dev/null)
+  five_reset=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty' 2>/dev/null)
+  week_used=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty' 2>/dev/null)
+  if [[ "$five_used" =~ ^[0-9.]+$ ]]; then
+    five_left=$(( 100 - ${five_used%.*} )); (( five_left < 0 )) && five_left=0
+    limits_line="⏳ Session: ${five_left}% left"
+    [[ "$five_reset" =~ ^[0-9]+$ ]] && limits_line="$limits_line (resets $(fmt_time_hm "$five_reset"))"
+    limits_line="$limits_line [$(progress_bar "$five_left" 10)]"
+  fi
+  if [[ "$week_used" =~ ^[0-9.]+$ ]]; then
+    week_left=$(( 100 - ${week_used%.*} )); (( week_left < 0 )) && week_left=0
+    limits_line="${limits_line:+$limits_line  }📅 Week: ${week_left}% left"
+  fi
+fi
+
 # ---- render statusline ----
 # Line 1: Core info (directory, git, model, claude code version, output style)
 printf '📁 %s%s%s' "$(dir_color)" "$current_dir" "$(rst)"
@@ -321,6 +339,9 @@ fi
 # Print lines
 if [ -n "$line2" ]; then
   printf '\n%s' "$line2"
+fi
+if [ -n "$limits_line" ]; then
+  printf '\n%s' "$limits_line"
 fi
 if [ -n "$line3" ]; then
   printf '\n%s' "$line3"

@@ -22,6 +22,10 @@ TODO: change #+PROPERTY: header-args :tangle init.el to
 * Package Management
 
 #+begin_src emacs-lisp
+  ;;; -*- lexical-binding: t -*-
+  ;; Emacs 31 native-comp passes clang an invalid macOS version (18.0) on this OS
+  (setenv "MACOSX_DEPLOYMENT_TARGET" "26.0")
+
   ;; Initialize package sources
   (require 'package)
 

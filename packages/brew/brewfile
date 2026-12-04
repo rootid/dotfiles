@@ -36,7 +36,7 @@ brew 'stow'
 # Capture Tools
 cask 'notion'
 #cask 'emacs'
-brew 'emacs'
+cask 'emacs-app'
 cask 'zotero'
 
 brew 'wget'

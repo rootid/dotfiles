@@ -107,6 +107,9 @@ Includes modeline configuration, file save configuration, 2 spaces
   ;; Only the first Emacs starts the server; later ones skip it.
   (require 'server)
   (unless (server-running-p) (server-start))
+  ;; On macOS, emacsclient -c opens the frame behind other apps; focus it
+  (add-hook 'server-after-make-frame-hook
+            (lambda () (select-frame-set-input-focus (selected-frame))))
 
 #+END_SRC
 
@@ -873,16 +876,35 @@ Verify the sub directory path to copy the path
 
   (use-package hydra :ensure t)
 
+  ;; Recolor an existing annotation: the one on the current line of the
+  ;; annotation list, otherwise the one you click in the PDF. Green matches
+  ;; the highlights made outside Emacs, so both kinds look alike.
+  (defun vs/pdf-annot-set-color (a)
+    "Set annotation A's color to yellow or green."
+    (interactive
+     (list (if (derived-mode-p 'pdf-annot-list-mode)
+               (pdf-annot-getannot (tabulated-list-get-id)
+                                   pdf-annot-list-document-buffer)
+             (pdf-annot-read-annotation
+              "Click on the annotation you wish to recolor"))))
+    (pdf-annot-put a 'color
+      (pcase (car (read-multiple-choice
+                   "Highlight color"
+                   '((?y "yellow") (?g "green"))))
+        (?y "yellow")
+        (?g "#7cc868"))))
+
   (defhydra hydra-pdf-annot (:color blue :hint nil)
     "
       PDF Annotations:
-      _h_: highlight  _u_: underline  _t_: text  _l_: list  _d_: delete  _q_: quit
+      _h_: highlight  _u_: underline  _t_: text  _l_: list  _d_: delete  _c_: color  _q_: quit
       "
     ("h" pdf-annot-add-highlight-markup-annotation)
     ("u" pdf-annot-add-underline-markup-annotation)
     ("t" pdf-annot-add-text-annotation)
     ("l" pdf-annot-list-annotations)
     ("d" pdf-annot-delete)
+    ("c" vs/pdf-annot-set-color)
     ("q" nil :color blue))
 
   (use-package pdf-tools
@@ -980,6 +1002,34 @@ Verify the sub directory path to copy the path
           (funcall orig displayed-p window page))))
     (advice-add 'pdf-view-image-size :around
                 #'vs/pdf-view-image-size-sliced)
+
+    ;; Crop to the text, then zoom for reading (s z). P/W alone pick a poor
+    ;; size on a wide, short window: fit-page is limited by height, and
+    ;; fit-width blows the page up ~4x. Scales are image pixels per PDF point,
+    ;; the unit a numeric pdf-view-display-size uses.
+    (defun vs/pdf-reading-scale (width-scale height-scale)
+      "Return the zoom for reading, given the cropped page's fit scales.
+    WIDTH-SCALE fills the window's width with the crop (as W would);
+    HEIGHT-SCALE fits its whole height in the window (as H would)."
+      ;; Fill the width on narrow windows, but cap the zoom on wide ones;
+      ;; never smaller than fit-page
+      (max height-scale (min width-scale 1.6)))
+
+    (defun vs/pdf-view-reading-fit ()
+      "Crop the page to its text and zoom it for reading."
+      (interactive)
+      (pdf-view-set-slice-from-bounding-box)
+      (let* ((slice (pdf-view-current-slice))
+             (page (pdf-cache-pagesize (pdf-view-current-page)))
+             (edges (window-inside-pixel-edges))
+             (width-scale (/ (window-body-width nil t)
+                             (* (nth 2 slice) (float (car page)))))
+             (height-scale (/ (- (nth 3 edges) (nth 1 edges) 1)
+                              (* (nth 3 slice) (float (cdr page))))))
+        (setq pdf-view-display-size
+              (vs/pdf-reading-scale width-scale height-scale))
+        (pdf-view-redisplay t)))
+    (define-key pdf-view-mode-map (kbd "s z") #'vs/pdf-view-reading-fit)
 
     ;; Ask before leaving a PDF with unsaved annotations. Adding or deleting
     ;; an annotation marks the buffer modified; saving writes it to the file.

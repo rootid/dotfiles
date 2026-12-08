@@ -107,6 +107,9 @@ Includes modeline configuration, file save configuration, 2 spaces
   ;; Only the first Emacs starts the server; later ones skip it.
   (require 'server)
   (unless (server-running-p) (server-start))
+  ;; On macOS, emacsclient -c opens the frame behind other apps; focus it
+  (add-hook 'server-after-make-frame-hook
+            (lambda () (select-frame-set-input-focus (selected-frame))))
 
 #+END_SRC
 

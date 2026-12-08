@@ -984,6 +984,34 @@ Verify the sub directory path to copy the path
     (advice-add 'pdf-view-image-size :around
                 #'vs/pdf-view-image-size-sliced)
 
+    ;; Crop to the text, then zoom for reading (s z). P/W alone pick a poor
+    ;; size on a wide, short window: fit-page is limited by height, and
+    ;; fit-width blows the page up ~4x. Scales are image pixels per PDF point,
+    ;; the unit a numeric pdf-view-display-size uses.
+    (defun vs/pdf-reading-scale (width-scale height-scale)
+      "Return the zoom for reading, given the cropped page's fit scales.
+    WIDTH-SCALE fills the window's width with the crop (as W would);
+    HEIGHT-SCALE fits its whole height in the window (as H would)."
+      ;; Fill the width on narrow windows, but cap the zoom on wide ones;
+      ;; never smaller than fit-page
+      (max height-scale (min width-scale 1.6)))
+
+    (defun vs/pdf-view-reading-fit ()
+      "Crop the page to its text and zoom it for reading."
+      (interactive)
+      (pdf-view-set-slice-from-bounding-box)
+      (let* ((slice (pdf-view-current-slice))
+             (page (pdf-cache-pagesize (pdf-view-current-page)))
+             (edges (window-inside-pixel-edges))
+             (width-scale (/ (window-body-width nil t)
+                             (* (nth 2 slice) (float (car page)))))
+             (height-scale (/ (- (nth 3 edges) (nth 1 edges) 1)
+                              (* (nth 3 slice) (float (cdr page))))))
+        (setq pdf-view-display-size
+              (vs/pdf-reading-scale width-scale height-scale))
+        (pdf-view-redisplay t)))
+    (define-key pdf-view-mode-map (kbd "s z") #'vs/pdf-view-reading-fit)
+
     ;; Ask before leaving a PDF with unsaved annotations. Adding or deleting
     ;; an annotation marks the buffer modified; saving writes it to the file.
     ;; Returns nil if you cancel. DISCARD runs when you choose to drop them.

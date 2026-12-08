@@ -876,16 +876,35 @@ Verify the sub directory path to copy the path
 
   (use-package hydra :ensure t)
 
+  ;; Recolor an existing annotation: the one on the current line of the
+  ;; annotation list, otherwise the one you click in the PDF. Green matches
+  ;; the highlights made outside Emacs, so both kinds look alike.
+  (defun vs/pdf-annot-set-color (a)
+    "Set annotation A's color to yellow or green."
+    (interactive
+     (list (if (derived-mode-p 'pdf-annot-list-mode)
+               (pdf-annot-getannot (tabulated-list-get-id)
+                                   pdf-annot-list-document-buffer)
+             (pdf-annot-read-annotation
+              "Click on the annotation you wish to recolor"))))
+    (pdf-annot-put a 'color
+      (pcase (car (read-multiple-choice
+                   "Highlight color"
+                   '((?y "yellow") (?g "green"))))
+        (?y "yellow")
+        (?g "#7cc868"))))
+
   (defhydra hydra-pdf-annot (:color blue :hint nil)
     "
       PDF Annotations:
-      _h_: highlight  _u_: underline  _t_: text  _l_: list  _d_: delete  _q_: quit
+      _h_: highlight  _u_: underline  _t_: text  _l_: list  _d_: delete  _c_: color  _q_: quit
       "
     ("h" pdf-annot-add-highlight-markup-annotation)
     ("u" pdf-annot-add-underline-markup-annotation)
     ("t" pdf-annot-add-text-annotation)
     ("l" pdf-annot-list-annotations)
     ("d" pdf-annot-delete)
+    ("c" vs/pdf-annot-set-color)
     ("q" nil :color blue))
 
   (use-package pdf-tools

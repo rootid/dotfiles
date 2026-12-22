@@ -347,6 +347,27 @@ Set the tabs to 2 spaces
     (evil-mode 1))
 #+END_SRC
 
+- =:wqall=, =:qall= and =C-x C-c= in the last emacsclient window fail with
+  "Attempt to delete the sole visible or iconified frame" once Corfu has made
+  its hidden popup frame: Emacs counts the popup as another window. All three
+  call =save-buffers-kill-terminal=, so skip child frames there.
+
+#+begin_src emacs-lisp
+  (defun vs_emacs/quit-ignoring-child-frames (orig-fun &optional arg)
+    "Quit Emacs from the last client frame, else call ORIG-FUN with ARG.
+  Child frames (e.g. Corfu's popup) do not count as other frames."
+    (if (and (eq (frame-parameter nil 'client) 'nowait)
+             (not (seq-some (lambda (frame)
+                              (and (not (eq frame (selected-frame)))
+                                   (not (frame-parent frame))))
+                            (frame-list))))
+        (save-buffers-kill-emacs arg)
+      (funcall orig-fun arg)))
+
+  (advice-add 'save-buffers-kill-terminal :around
+              #'vs_emacs/quit-ignoring-child-frames)
+#+end_src
+
 #+begin_src emacs-lisp
 (use-package which-key
   :defer 0

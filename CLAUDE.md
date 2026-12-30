@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-Personal macOS dotfiles managed with **GNU Stow**. There is no build/test/lint
-toolchain — "correctness" here means: the right file lives in the right stow
-package, and `stow` symlinks it to the right place in `$HOME`.
+Personal macOS dotfiles managed with **GNU Stow**. Apart from the Emacs
+tests (`make test`), there is no build/test/lint toolchain — "correctness"
+here means: the right file lives in the right stow package, and `stow` symlinks it to the right place in `$HOME`.
 
 ## Stow layout (read this before adding any file)
 
@@ -85,6 +85,9 @@ locked checkout.
 - `make link_org_sys` / `make unlink_org_sys` / `make link_pvt_org_mode_snippets`
   — stow Org-mode directories that live outside this repo, under
   `~/Dropbox/plain_docs` (these targets assume that path exists).
+- `make test` / `make test_emacs` — run the ERT tests in `tests/emacs/` against
+  a temporary tangle of `basic.org`. Tests live outside `packages/` so stow
+  does not link them into `$HOME`.
 - `make help` — self-documents targets by grepping the `Makefile`.
 
 All stow invocations in the `Makefile` are the source of truth for how a

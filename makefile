@@ -19,7 +19,8 @@ SHELL := /bin/zsh
 	init_nvim \
 	init_vim_packages link_vim unlink_vim \
 	link_org_sys unlink_org_sys \
-	link_pvt_org_mode_snippets
+	link_pvt_org_mode_snippets \
+	test test_emacs
 
 # --- Base Commands ---
 # Define a reusable base command for stow to keep the code DRY (Don't Repeat Yourself).
@@ -154,6 +155,16 @@ unlink_org_sys:
 link_pvt_org_mode_snippets:
 	@echo "Linking private Org mode snippets..."
 	@stow org-mode --dir=$(HOME)/templates/ --target=$(HOME)/emacs_snippets/org-mode --verbose=3
+
+# --- Tests ---
+# Run in a separate Emacs without your init file; ~/.emacs.el is not touched.
+test: test_emacs
+
+test_emacs:
+	@echo "Testing Emacs config..."
+	@emacs -Q --batch -L $(DOTFILES_DIR)/tests/emacs \
+		$(patsubst %,-l %,$(wildcard $(DOTFILES_DIR)/tests/emacs/*-test.el)) \
+		-f ert-run-tests-batch-and-exit
 
 clean:
 	@echo "This is a placeholder for a clean command."

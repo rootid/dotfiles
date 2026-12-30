@@ -261,6 +261,130 @@ the whole buffer. Lines holding only spaces/tabs count as blank.
       (message "Collapsed %d run%s of blank lines" count (if (= count 1) "" "s"))))
 #+end_src
 
+Named Frames
+Name a frame to save its window layout, then pick the name to jump back to it,
+or to rebuild it after it was closed. =savehist= keeps them across restarts.
+
+- =C-c F n= name (or rename) this frame
+- =C-c F l= list open and saved frames, and switch to one
+- =C-c F d= forget a saved frame
+
+#+begin_src emacs-lisp
+  (require 'seq)
+
+  (defvar vs_frame/saved nil
+    "Alist of (NAME :state WINDOW-STATE :buffers RECORDS).")
+  (with-eval-after-load 'savehist
+    (add-to-list 'savehist-additional-variables 'vs_frame/saved))
+
+  (defun vs_frame/open-frames ()
+    "Return the open frames, without child frames such as Corfu's popup."
+    (seq-remove #'frame-parent (frame-list)))
+
+  (defun vs_frame/find (name)
+    "Return the open frame called NAME, or nil."
+    (seq-find (lambda (frame) (equal (frame-parameter frame 'name) name))
+              (vs_frame/open-frames)))
+
+  (defun vs_frame/record (window)
+    "Describe the buffer in WINDOW well enough to bring it back later."
+    (with-current-buffer (window-buffer window)
+      (list :name (buffer-name) :file buffer-file-name
+            :dir default-directory :mode major-mode)))
+
+  (defun vs_frame/save (frame)
+    "Save the layout of FRAME under its name."
+    (setf (alist-get (frame-parameter frame 'name) vs_frame/saved nil nil #'equal)
+          (list :state (window-state-get (frame-root-window frame) t)
+                :buffers (mapcar #'vs_frame/record
+                                 (window-list frame 'no-minibuffer)))))
+
+  (defun vs_frame/autosave (&optional frame)
+    "Refresh the saved layout of FRAME, or of every open frame, if it has one."
+    (dolist (f (if frame (list frame) (vs_frame/open-frames)))
+      (when (assoc (frame-parameter f 'name) vs_frame/saved)
+        (vs_frame/save f))))
+  (add-hook 'delete-frame-functions #'vs_frame/autosave)
+  (add-hook 'kill-emacs-hook #'vs_frame/autosave)
+
+  (defun vs_frame/restore-buffer (record)
+    "Recreate the missing buffer described by RECORD and return it.
+  RECORD is a plist with :name, :file, :dir and :mode.  Return nil to
+  give up, which drops that window from the restored layout."
+    (let ((file (plist-get record :file))
+          (dir (plist-get record :dir)))
+      (cond
+       ;; A deleted file would come back as a misleading empty buffer.
+       (file (and (file-exists-p file) (find-file-noselect file)))
+       ((eq (plist-get record :mode) 'dired-mode)
+        (and (file-directory-p dir) (dired-noselect dir)))
+       ((equal (plist-get record :name) "*scratch*")
+        (get-scratch-buffer-create)))))
+
+  (defun vs_frame/rename-in-state (node old new)
+    "In the window state NODE, point windows showing buffer OLD at NEW."
+    (when (consp node)
+      (if (and (eq (car node) 'buffer) (equal (car-safe (cdr node)) old))
+          (setcar (cdr node) new)
+        (vs_frame/rename-in-state (car node) old new)
+        (vs_frame/rename-in-state (cdr node) old new))))
+
+  (defun vs_frame/rebuild (name)
+    "Make a new frame called NAME from its saved layout."
+    (let* ((entry (cdr (assoc name vs_frame/saved)))
+           (state (copy-tree (plist-get entry :state)))
+           (frame (make-frame `((name . ,name)))))
+      (select-frame-set-input-focus frame)
+      (dolist (record (plist-get entry :buffers))
+        (let* ((old (plist-get record :name))
+               (buffer (or (get-buffer old)
+                           (vs_frame/restore-buffer record))))
+          ;; A reopened file can get another name, so update the layout.
+          (when buffer
+            (vs_frame/rename-in-state state old (buffer-name buffer)))))
+      (window-state-put state (frame-root-window frame) 'safe)))
+
+  (defun vs_frame/name (name)
+    "Call the selected frame NAME and save its layout."
+    (interactive "sFrame name: ")
+    (when (string-empty-p name)
+      (user-error "Name cannot be empty"))
+    (let ((old (frame-parameter nil 'name))
+          (other (vs_frame/find name)))
+      (when (and other (not (eq other (selected-frame))))
+        (user-error "Another open frame is already called %s" name))
+      (setq vs_frame/saved (assoc-delete-all old vs_frame/saved))
+      (set-frame-name name)
+      (vs_frame/save (selected-frame))))
+
+  (defun vs_frame/switch (name)
+    "Switch to the frame called NAME, rebuilding it if it was closed."
+    (interactive
+     (list (let* ((open (mapcar (lambda (f) (frame-parameter f 'name))
+                                (vs_frame/open-frames)))
+                  (names (delete-dups
+                          (append open (mapcar #'car vs_frame/saved))))
+                  (completion-extra-properties
+                   (list :annotation-function
+                         (lambda (n)
+                           (if (member n open) "  (open)" "  (saved)")))))
+             (completing-read "Frame: " names nil t))))
+    (let ((frame (vs_frame/find name)))
+      (if frame
+          (select-frame-set-input-focus frame)
+        (vs_frame/rebuild name))))
+
+  (defun vs_frame/forget (name)
+    "Delete the saved layout called NAME."
+    (interactive
+     (list (completing-read "Forget frame: " (mapcar #'car vs_frame/saved) nil t)))
+    (setq vs_frame/saved (assoc-delete-all name vs_frame/saved)))
+
+  (global-set-key (kbd "C-c F n") 'vs_frame/name)
+  (global-set-key (kbd "C-c F l") 'vs_frame/switch)
+  (global-set-key (kbd "C-c F d") 'vs_frame/forget)
+#+end_src
+
 Org Mode Helper Script
 Set the tabs to 2 spaces
 #+begin_src emacs-lisp
@@ -1322,10 +1446,12 @@ Verify the sub directory path to copy the path
     (find-file vs_elfeed/feeds-file))
 
   (defun vs_elfeed/feed-categories ()
-    "Category headings (level 2) of the elfeed tree in `vs_elfeed/feeds-file'."
+    "Category headings (level 2) of the elfeed tree in `vs_elfeed/feeds-file'.
+  Skip those tagged :ignore:, whose feeds elfeed-org never fetches."
     (with-current-buffer (find-file-noselect vs_elfeed/feeds-file)
-      ;; TODO(human): return the category names as a list of strings
-      ))
+      (let ((org-use-tag-inheritance t))
+        (org-map-entries (lambda () (org-get-heading t t t t))
+                         "+elfeed-ignore+LEVEL=2"))))
 
   (defun vs_elfeed/add-feed (url title category)
     "Add feed URL as TITLE under CATEGORY in `vs_elfeed/feeds-file', then fetch it."

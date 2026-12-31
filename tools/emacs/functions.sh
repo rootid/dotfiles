@@ -1,5 +1,10 @@
 #!/usr/bin/env zsh
 
+# Emacs 31's bundled libgccjit passes clang an invalid macOS version (18.0) on
+# macOS 27. Exported here so runs that skip the init file (emacs -Q) work too.
+# Applies to every compiler started from this shell, not just Emacs.
+export MACOSX_DEPLOYMENT_TARGET=26.0
+
 # Emacs client/server. The server runs inside the GUI Emacs.app
 # (server-start in basic.org); emacsclient opens frames onto it.
 

@@ -59,7 +59,7 @@
   "Define the config's top-level functions and variables named PREFIX*."
   (let ((found (seq-filter
                 (lambda (form)
-                  (and (memq (car-safe form) '(defun defvar))
+                  (and (memq (car-safe form) '(defun defvar defconst))
                        (string-prefix-p prefix (symbol-name (cadr form)))))
                 (vs_test/forms))))
     (unless found (error "Nothing named %s* in %s" prefix vs_test/config))

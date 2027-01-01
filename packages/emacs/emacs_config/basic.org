@@ -18,6 +18,7 @@ override earlier ones. Modules 1-6 are the basic setup; 7-10 are workflows
 built on top of it.
 
 * 1 Bootstrap
+** Packages
 #+begin_src emacs-lisp
   ;;; -*- lexical-binding: t -*-
   ;; Emacs 31 native-comp passes clang an invalid macOS version (18.0) on this OS
@@ -64,6 +65,41 @@ built on top of it.
   ;;      (eval-print-last-sexp)))
   ;;  (load bootstrap-file nil 'nomessage))
 
+#+end_src
+
+** Paths
+Every file and directory the config uses. Edit a path here, tangle, then
+restart Emacs: =<f5>= updates these, but not a =defvar= built from them.
+Directories that other paths build on end in a slash.
+
+#+begin_src emacs-lisp
+  ;; Emacs itself
+  (defconst vs_path/config "~/emacs_config/" "This config and the feed list.")
+  (defconst vs_path/feeds (concat vs_path/config "feeds.org") "elfeed-org feed list.")
+  (defconst vs_path/snippets "~/emacs_snippets" "Yasnippet snippets.")
+  (defconst vs_path/templates "~/templates/" "Schedule templates.")
+
+  ;; Documents
+  (defconst vs_path/docs "~/Dropbox/plain_docs/" "Root of the synced documents.")
+  (defconst vs_path/area (concat vs_path/docs "area/") "Where PDF links start looking.")
+  (defconst vs_path/notes (concat vs_path/area "v1/denote/notes") "Denote notes.")
+  (defconst vs_path/web-silo (concat vs_path/docs "publish/web/") "Denote silo for the web site.")
+  (defconst vs_path/elfeed "~/Dropbox/projects/elfeed" "Elfeed database and article reviews.")
+
+  ;; Org
+  (defconst vs_path/gtd "~/gtd/" "Agenda files.")
+  (defconst vs_path/inbox "~/beorg/inbox.org" "Mobile capture inbox.")
+  (defconst vs_path/4dx "~/4dx/4dx.org" "4DX file.")
+  (defconst vs_path/attach "~/org_attach/" "Org attachments.")
+  (defconst vs_path/images "~/area/images" "Images pasted into notes.")
+
+  ;; Dired shortcuts (C-c d)
+  (defconst vs_path/dired-web "~/web")
+  (defconst vs_path/dired-notes "~/notes")
+
+  ;; External tools
+  (defconst vs_path/plantuml-jar "~/projects/org_mode/org-mode-test/plantuml-1.2024.5.jar")
+  (defconst vs_path/pngpaste "/opt/homebrew/bin/pngpaste")
 #+end_src
 
 * 2 Basics
@@ -227,17 +263,17 @@ Why? - Use Vim Modal editing keystorkes.
 
   (defhydra hydra-dired (:exit t)
     "dired navigation"
-    ("w" (dired "~/web") "Web")
-    ("n" (dired "~/notes") "Notes"))
+    ("w" (dired vs_path/dired-web) "Web")
+    ("n" (dired vs_path/dired-notes) "Notes"))
 
   (global-set-key (kbd "C-c d") 'hydra-dired/body)
 
   (defhydra go-open-files ()
     "Open files"
-    ("c" (lambda () (interactive) (find-file "~/emacs_config/basic.org")) "Open Config file")
-    ("i" (lambda () (interactive) (find-file "~/beorg/inbox.org")) "Open Inbox")
-    ("a" (lambda () (interactive) (find-file "~/4dx/4dx.org")) "Open 4DX")
-    ("f" (lambda () (interactive) (find-file "~/emacs_config/feeds.org")) "Open Feeds")
+    ("c" (lambda () (interactive) (find-file (concat vs_path/config "basic.org"))) "Open Config file")
+    ("i" (lambda () (interactive) (find-file vs_path/inbox)) "Open Inbox")
+    ("a" (lambda () (interactive) (find-file vs_path/4dx)) "Open 4DX")
+    ("f" (lambda () (interactive) (find-file vs_path/feeds)) "Open Feeds")
     ("q" nil "quit"))
 
   (global-set-key (kbd "C-c g") 'go-open-files/body)
@@ -685,7 +721,7 @@ Set the tabs to 2 spaces
     (setq org-bullets-bullet-list '("◉" "○" "●" "○" "●" "○" "●"))
     (add-hook 'org-mode-hook (lambda () (org-bullets-mode 1))))
 
-  (setq org-attach-id-dir "~/org_attach/")
+  (setq org-attach-id-dir vs_path/attach)
 
   (defun vs/gtd_copy_id_to_clipboard() "Copy an ID link with the
              headline to killring, if no ID is there then create a new unique
@@ -740,7 +776,7 @@ Set the tabs to 2 spaces
   ;; Automatic saving after refilling
   (setq org-agenda-files 
         (mapcar 'file-truename 
-                (file-expand-wildcards "~/gtd/*.org")))
+                (file-expand-wildcards (concat vs_path/gtd "*.org"))))
 
   ;; Make current org mode only file 
   (defun vs_org/org-agenda-current-buffer ()
@@ -756,9 +792,9 @@ Set the tabs to 2 spaces
 #+begin_src emacs-lisp
   ;; 1. Define your customizable list of templates
   (defvar my-org-schedule-templates
-    '(("WFH"     . "~/templates/tpl_sch_wfh.txt")
-      ("Office"  . "~/templates/tpl_sch_ofc.txt")
-      ("Weekend"  . "~/templates/tpl_sch_weekend.txt"))
+    `(("WFH"     . ,(concat vs_path/templates "tpl_sch_wfh.txt"))
+      ("Office"  . ,(concat vs_path/templates "tpl_sch_ofc.txt"))
+      ("Weekend"  . ,(concat vs_path/templates "tpl_sch_weekend.txt")))
     "An alist mapping schedule names to their template file paths.")
 
   ;; 2. The single interactive function
@@ -957,7 +993,7 @@ Use this package to log the journal and review entries in descending date order
 ** Babel and Diagrams
 #+begin_src emacs-lisp
   (setq org-babel-python-command "python3")
-  (setq org-plantuml-jar-path (expand-file-name "~/projects/org_mode/org-mode-test/plantuml-1.2024.5.jar"))
+  (setq org-plantuml-jar-path (expand-file-name vs_path/plantuml-jar))
   (add-to-list 'org-src-lang-modes '("plantuml" . plantuml))
 
   (org-babel-do-load-languages
@@ -1015,11 +1051,11 @@ Use this package to log the journal and review entries in descending date order
     (org-download-enable)
     :custom
     (org-download-method 'directory)
-    (org-download-image-dir "~/area/images")
+    (org-download-image-dir vs_path/images)
     (org-download-heading-lvl nil)
     (org-download-timestamp "%Y%m%d-%H%M%S_")
     (org-download-backend 'url-retrieve)
-    (org-download-screenshot-method "/opt/homebrew/bin/pngpaste %s")
+    (org-download-screenshot-method (concat vs_path/pngpaste " %s"))
     ;; Absolute image links, so exports outside the note's dir (/tmp) find them
     (org-download-abbreviate-filename-function #'expand-file-name)
     :bind
@@ -1208,7 +1244,7 @@ Verify the sub directory path to copy the path
      conf-mode
      snippet-mode) . yas-minor-mode-on)
     :init
-    (setq yas-snippet-dirs '("~/emacs_snippets"))
+    (setq yas-snippet-dirs (list vs_path/snippets))
     :config 
     (yas-global-mode 1))
 #+END_SRC
@@ -1221,7 +1257,7 @@ Use the package to capture the notes
   (use-package denote
     :ensure t)
   
-  (setq denote-directory (expand-file-name "~/Dropbox/plain_docs/area/v1/denote/notes"))
+  (setq denote-directory (expand-file-name vs_path/notes))
   (setq denote-save-buffer-after-creation nil)
   (setq denote-known-keywords '("emacs" "philosophy" "economics" "orgmode" "functionalProgramming" "project"))
   ;; org-archive files keep their source note's identifier; hide them from
@@ -1271,14 +1307,14 @@ Use the package to capture the notes
 
    (setq consult-notes-file-dir-sources
          `(("Denote Notes"  ?d ,(denote-directory))
-           ("Web"  ?w "~/Dropbox/plain_docs/publish/web/")))
+           ("Web"  ?w ,vs_path/web-silo)))
 
    ;; Consult follows the Denote silo you're in.
    ;; Inside a silo listed in `vs/denote-silos' (or a subfolder), consult and
    ;; denote use that silo; everywhere else they use the global
    ;; `denote-directory' (the notes dir). The web silo's .dir-locals.el sets
    ;; `denote-directory' for denote; this makes consult do the same.
-   (defvar vs/denote-silos '("~/Dropbox/plain_docs/publish/web/")
+   (defvar vs/denote-silos (list vs_path/web-silo)
      "Extra Denote silos besides the global `denote-directory'.")
 
    (defun vs/denote-current-silo ()
@@ -1706,7 +1742,7 @@ asks for its slug because it becomes a top-level URL such as =/aboutme/=.
                          (file-exists-p (expand-file-name line))))
            (file (if on-path
                      (expand-file-name line)
-                   (read-file-name "PDF: " "~/Dropbox/plain_docs/area/" nil t nil
+                   (read-file-name "PDF: " vs_path/area nil t nil
                                    (lambda (f) (or (file-directory-p f)
                                                    (string-suffix-p ".pdf" f t))))))
            (title (read-string "Book title: "
@@ -1734,7 +1770,7 @@ asks for its slug because it becomes a top-level URL such as =/aboutme/=.
   Dropbox would create a conflicted copy of =index=.
 
 #+begin_src emacs-lisp
-  (defvar vs_elfeed/feeds-file "~/emacs_config/feeds.org"
+  (defvar vs_elfeed/feeds-file vs_path/feeds
     "elfeed-org file with the feed subscriptions.")
 
   (defvar vs_elfeed/default-filter "@2-weeks-ago +unread "
@@ -1745,7 +1781,7 @@ asks for its slug because it becomes a top-level URL such as =/aboutme/=.
     :commands (elfeed)
     :init
     ;; Must be set before the DB is first loaded
-    (setq elfeed-db-directory (expand-file-name "~/Dropbox/projects/elfeed"))
+    (setq elfeed-db-directory (expand-file-name vs_path/elfeed))
     :config
     (setq-default elfeed-search-filter vs_elfeed/default-filter)
     (define-key elfeed-search-mode-map (kbd "j") #'next-line)
@@ -1942,7 +1978,7 @@ asks for its slug because it becomes a top-level URL such as =/aboutme/=.
   directory so no project CLAUDE.md or workspace is picked up.
 
 #+begin_src emacs-lisp
-  (defvar vs_review/file "~/Dropbox/projects/elfeed/feed_review.org"
+  (defvar vs_review/file (concat vs_path/elfeed "/feed_review.org")
     "Org file collecting prompts and answers about feed articles.")
 
   (defvar vs_review/backend 'claude

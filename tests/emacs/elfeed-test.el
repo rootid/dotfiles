@@ -1,6 +1,7 @@
 ;;; elfeed-test.el --- Tests for the feed list -*- lexical-binding: t -*-
 
 (require 'test-helper)
+(vs_test/load "vs_path/")
 (vs_test/load "vs_elfeed/")
 
 (ert-deftest elfeed/feed-categories ()

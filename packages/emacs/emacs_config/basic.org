@@ -957,37 +957,23 @@ Use this package to log the journal and review entries in descending date order
   (defun vs_org/archive_cancelled_tasks ()
     "Archive all cancelled tasks in the current buffer or region. A cancelled task is one with a CANCELLED keyword state."
     (interactive)
-    (let ((count 0))
-      (if (region-active-p)
-          (org-map-entries
-           (lambda ()
-             (when (string= (org-get-todo-state) "CANCELLED")
-               (setq count (1+ count))
-               (org-archive-subtree)))
-           nil 'region)
-        (org-map-entries
-         (lambda ()
-           (when (string= (org-get-todo-state) "CANCELLED")
-             (setq count (1+ count))
-             (org-archive-subtree)))))
+    (let ((count 0)
+          ;; Otherwise, with a region, `org-archive-subtree' archives every
+          ;; task in it instead of only the one at point
+          (org-loop-over-headlines-in-active-region nil))
+      (org-map-entries
+       (lambda ()
+         (when (string= (org-get-todo-state) "CANCELLED")
+           (setq count (1+ count))
+           ;; The next task moves up to this spot; continue here, not after it
+           (setq org-map-continue-from (point))
+           (org-archive-subtree)))
+       nil (when (use-region-p) 'region))
       (message "Archived %d cancelled task%s"
                count (if (= count 1) "" "s"))))
 
   ;; Optional: Add a key binding
   (global-set-key (kbd "C-c C-x C-a") 'vs_org/archive_cancelled_tasks)
-
-  (defun move-cancelled-tasks-to-archive ()
-    "Move cancelled tasks to the archive."
-    (interactive)
-    (save-mark-and-excursion
-      (org-map-entries
-       (lambda ()
-         (when (string= (org-get-todo-state) "CANCELLED")
-           (org-archive-subtree))))
-      "/+CANCELLED" 'file))
-
-  ;; Bind the function to a key
-  (global-set-key (kbd "C-c C-x a") 'move-cancelled-tasks-to-archive)
 #+end_src
 
 ** Babel and Diagrams

@@ -208,7 +208,7 @@ Includes modeline configuration, file save configuration, 2 spaces
 
     (modus-themes-load-theme 'modus-operandi)
 
-    (define-key global-map (kbd "<f5>") #'modus-themes-toggle))
+    (define-key global-map (kbd "<f6>") #'modus-themes-toggle))
 #+end_src
 
 * 4 Keys
@@ -225,7 +225,6 @@ Note - kbd is a macro that converts a human-readable string into the internal re
   
   ;; Todo Verify usefulness o/w delete it
   (global-set-key (kbd "C-c f") 'find-file)
-  (global-set-key (kbd "C-c b") 'switch-to-buffer)
   (global-set-key (kbd "C-c w") 'save-buffer)
 #+end_src
 
@@ -1022,8 +1021,8 @@ Use this package to log the journal and review entries in descending date order
       (message "Archived %d cancelled task%s"
                count (if (= count 1) "" "s"))))
 
-  ;; Optional: Add a key binding
-  (global-set-key (kbd "C-c C-x C-a") 'vs_org/archive_cancelled_tasks)
+  ;; Not under C-c C-x: Org's own archive commands are there
+  (define-key org-mode-map (kbd "C-c A") #'vs_org/archive_cancelled_tasks)
 #+end_src
 
 ** Babel and Diagrams

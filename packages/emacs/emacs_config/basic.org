@@ -696,12 +696,13 @@ or to rebuild it after it was closed. =savehist= keeps them across restarts.
 * 7 Org
 
 ** Core
-Set the tabs to 2 spaces
+TAB inserts spaces up to the next multiple of 2. Org needs =tab-width= to be 8
+and warns about anything else, so set the tab stops instead.
 #+begin_src emacs-lisp
   (add-hook 'org-mode-hook
           (lambda ()
             (setq indent-tabs-mode nil)
-            (setq tab-width 2)
+            (setq-local tab-stop-list '(2 4)) ; the last gap repeats: 6, 8, ...
             (local-set-key (kbd "TAB") 'tab-to-tab-stop)))
 #+end_src
 

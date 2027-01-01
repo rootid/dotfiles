@@ -1,26 +1,24 @@
-* How To use babel?
-1. Write the Config in Org Mode
-2. Add the following Property in header Section
--#+PROPERTY: header-args :tangle init.el
-3. Run C-x C-m org-babel-tangle
-4. Run C-x C-m reload-init-file
-4. Use init.el to run as emacs_custom init.el 
+#+TITLE: My Emacs Configuration
+#+STARTUP: hidestars overview inlineimages
+#+AUTHOR: Vikram@Rootid
+#+EMAIL: hello@vikram.com
+#+ARCHIVE: ~/org_archive/%s_archive::
+#+PROPERTY: header-args :tangle ~/.emacs.el
 
-TODO: change #+PROPERTY: header-args :tangle init.el to
--#+PROPERTY: header-args :tangle  ~/.emacs.el 
+* About
+This file is the source of =~/.emacs.el=. Edit here, never there.
 
-* Exp
+1. Tangle with =C-c C-v t= (=org-babel-tangle=)
+2. Reload with =<f5>= (=reload-init-file=)
+3. Check with =make test= from the dotfiles repo
 
-;; Test palimpsest to move contetn at the end
-(add-hook 'text-mode-hook 'palimpsest-mode)
+Modules load from top to bottom, and order matters: the first source block
+must stay first (it holds the lexical-binding cookie), and later key bindings
+override earlier ones. Modules 1-6 are the basic setup; 7-10 are workflows
+built on top of it.
 
-;;#+begin_src emacs-lisp
-;;(use-package org-ql
-;;  :ensure t)
-;;
-;;#+end_src
-* Package Management
-
+* 1 Bootstrap
+** Packages
 #+begin_src emacs-lisp
   ;;; -*- lexical-binding: t -*-
   ;; Emacs 31 native-comp passes clang an invalid macOS version (18.0) on this OS
@@ -69,8 +67,43 @@ TODO: change #+PROPERTY: header-args :tangle init.el to
 
 #+end_src
 
-* Basic configuration
+** Paths
+Every file and directory the config uses. Edit a path here, tangle, then
+restart Emacs: =<f5>= updates these, but not a =defvar= built from them.
+Directories that other paths build on end in a slash.
 
+#+begin_src emacs-lisp
+  ;; Emacs itself
+  (defconst vs_path/config "~/emacs_config/" "This config and the feed list.")
+  (defconst vs_path/feeds (concat vs_path/config "feeds.org") "elfeed-org feed list.")
+  (defconst vs_path/snippets "~/emacs_snippets" "Yasnippet snippets.")
+  (defconst vs_path/templates "~/templates/" "Schedule and capture templates.")
+
+  ;; Documents
+  (defconst vs_path/docs "~/Dropbox/plain_docs/" "Root of the synced documents.")
+  (defconst vs_path/area (concat vs_path/docs "area/") "Where PDF links start looking.")
+  (defconst vs_path/notes (concat vs_path/area "v1/denote/notes") "Denote notes.")
+  (defconst vs_path/web-silo (concat vs_path/docs "publish/web/") "Denote silo for the web site.")
+  (defconst vs_path/elfeed "~/Dropbox/projects/elfeed" "Elfeed database and article reviews.")
+
+  ;; Org
+  (defconst vs_path/gtd "~/gtd/" "Agenda files.")
+  (defconst vs_path/backlog "~/backlog/" "Backlog, bookmarks and shopping lists.")
+  (defconst vs_path/inbox "~/beorg/inbox.org" "Mobile capture inbox.")
+  (defconst vs_path/4dx "~/4dx/4dx.org" "4DX file.")
+  (defconst vs_path/attach "~/org_attach/" "Org attachments.")
+  (defconst vs_path/images "~/area/images" "Images pasted into notes.")
+
+  ;; Dired shortcuts (C-c d)
+  (defconst vs_path/dired-web "~/web")
+  (defconst vs_path/dired-notes "~/notes")
+
+  ;; External tools
+  (defconst vs_path/plantuml-jar "~/projects/org_mode/org-mode-test/plantuml-1.2024.5.jar")
+  (defconst vs_path/pngpaste "/opt/homebrew/bin/pngpaste")
+#+end_src
+
+* 2 Basics
 Includes modeline configuration, file save configuration, 2 spaces
 
 #+BEGIN_SRC emacs-lisp
@@ -113,24 +146,7 @@ Includes modeline configuration, file save configuration, 2 spaces
 
 #+END_SRC
 
-* Basic Key Bindings
-Use key strokes economically. Refer - [[https://sites.google.com/site/steveyegge2/effective-emacs][Efffective Emacs From Yegge]] 
-Note - kbd is a macro that converts a human-readable string into the internal representation Emacs uses for keys.
-
-#+begin_src emacs-lisp
-  ;; M-x alternative
-  (global-set-key (kbd "C-x C-m") 'execute-extended-command)
-  ;; Open shell 
-  (global-set-key (kbd "C-c e") 'eshell)
-  
-  ;; Todo Verify usefulness o/w delete it
-  (global-set-key (kbd "C-c f") 'find-file)
-  (global-set-key (kbd "C-c b") 'switch-to-buffer)
-  (global-set-key (kbd "C-c w") 'save-buffer)
-#+end_src
-
-* Emacs Theme
-** Use of Operandi
+* 3 Appearance
 #+begin_src emacs-lisp
   ;; This buffer is for text that is not saved, and for Lisp evaluation.
   ;; To create a file, visit it with C-c f and enter text in its buffer.
@@ -192,31 +208,301 @@ Note - kbd is a macro that converts a human-readable string into the internal re
 
     (modus-themes-load-theme 'modus-operandi)
 
-    (define-key global-map (kbd "<f5>") #'modus-themes-toggle))
+    (define-key global-map (kbd "<f6>") #'modus-themes-toggle))
 #+end_src
 
-** Use of Operandi
-  ;; TODO - Additional config https://protesilaos.com/emacs/modus-themes#h:f0f3dbcb-602d-40cf-b918-8f929c441baf
-  (add-to-list 'load-path "~/dotfiles/packages/emacs/emacs_themes/modus-themes")
-  (load-theme 'modus-operandi)            ; Light theme
-** Use of Nano
-;;#+BEGIN_SRC emacs-lisp
-  (straight-use-package
-   '(nano :type git :host github :repo "rougier/nano-emacs"))
+* 4 Keys
 
-  ;;(use-package nano
-  ;;  :ensure t)
+** General
+Use key strokes economically. Refer - [[https://sites.google.com/site/steveyegge2/effective-emacs][Efffective Emacs From Yegge]] 
+Note - kbd is a macro that converts a human-readable string into the internal representation Emacs uses for keys.
 
-  ;;(set-face-attribute 'bold nil :weight 'bold :height 160)
-  (setq nano-font-family-monospaced "Roboto Mono")
-  (set-face-attribute 'default nil :height 148)
+#+begin_src emacs-lisp
+  ;; M-x alternative
+  (global-set-key (kbd "C-x C-m") 'execute-extended-command)
+  ;; Open shell 
+  (global-set-key (kbd "C-c e") 'eshell)
+  
+  ;; Todo Verify usefulness o/w delete it
+  (global-set-key (kbd "C-c f") 'find-file)
+  (global-set-key (kbd "C-c w") 'save-buffer)
+#+end_src
 
-;;#+END_SRC
+** Evil
+Why? - Use Vim Modal editing keystorkes.
+#+BEGIN_SRC emacs-lisp
+  (use-package 
+    evil 
+    :ensure t 
+    :config 
+    (evil-mode 1))
+#+END_SRC
 
-* Emacs Vanilla Helper Functions
+** which-key
+#+begin_src emacs-lisp
+(use-package which-key
+  :defer 0
+  :diminish which-key-mode
+  :config
+  (which-key-mode)
+  (setq which-key-idle-delay 1))
+#+end_src
 
-Reload Emacs Config file
+** Hydra
+- To quickly open directories and files
+- Reduce context switching time
 
+#+begin_src emacs-lisp
+  (use-package hydra
+    :ensure t)
+
+  (defhydra hydra-zoom (global-map "<f2>")
+    "zoom"
+    ("g" text-scale-increase "in")
+    ("l" text-scale-decrease "out"))
+
+  (defhydra hydra-dired (:exit t)
+    "dired navigation"
+    ("w" (dired vs_path/dired-web) "Web")
+    ("n" (dired vs_path/dired-notes) "Notes"))
+
+  (global-set-key (kbd "C-c d") 'hydra-dired/body)
+
+  (defhydra go-open-files ()
+    "Open files"
+    ("c" (lambda () (interactive) (find-file (concat vs_path/config "basic.org"))) "Open Config file")
+    ("i" (lambda () (interactive) (find-file vs_path/inbox)) "Open Inbox")
+    ("a" (lambda () (interactive) (find-file vs_path/4dx)) "Open 4DX")
+    ("f" (lambda () (interactive) (find-file vs_path/feeds)) "Open Feeds")
+    ("q" nil "quit"))
+
+  (global-set-key (kbd "C-c g") 'go-open-files/body)
+#+end_src
+
+** Marks and Bookmarks
+Hydra is a prereq
+#+begin_src emacs-lisp
+
+  (defhydra hydra-registers (:color blue :hint nil)
+    "
+    ^Registers^
+    ^---------^
+    _m_: Mark/Save position...
+    _j_: Jump to register...
+    _q_: Quit
+    "
+    ("m" point-to-register "mark")
+    ("j" jump-to-register "jump")
+    ("q" nil "quit"))
+
+  ;; Bind it to C-c m
+  (global-set-key (kbd "C-c m") 'hydra-registers/body)
+
+  (defhydra hydra-bookmarks (:color blue :hint nil)
+    "
+    ^Bookmarks^
+    ^---------^
+    _m_: Mark/Set bookmark...
+    _j_: Jump to bookmark...
+    _l_: List all bookmarks
+    _d_: Delete bookmark...
+    _q_: Quit
+    "
+    ("m" bookmark-set "set")
+    ("j" bookmark-jump "jump")
+    ("l" bookmark-bmenu-list "list")
+    ("d" bookmark-delete "delete")
+    ("q" nil "quit"))
+
+  ;; Bind it to C-c b (b for bookmarks)
+  (global-set-key (kbd "C-c b") 'hydra-bookmarks/body)
+#+end_src
+
+* 5 Completion
+
+** In the buffer (Corfu)
+Use of Corfu package for autocompletion
+
+#+begin_src emacs-lisp
+  ;; 1. Explicitly ensure 'compat' is installed and loaded FIRST.
+  ;; This prevents the missing 'static-if' macro error during Corfu's compilation and hooks.
+  (use-package compat
+    :ensure t)
+
+  ;; 2. Now safely load and configure Corfu.
+  (use-package corfu
+    :ensure t
+    :custom
+    (corfu-auto t)                 ;; Automatically pop up the completion UI
+    (corfu-auto-prefix 2)          ;; Trigger autocomplete after typing 2 characters
+    (corfu-auto-delay 0.1)         ;; Wait a split second before popping up
+    (corfu-cycle t)                ;; When you hit the bottom of the list, loop to the top
+    (corfu-quit-no-match t)        ;; Hide the pop-up if what you typed doesn't match anything
+    (corfu-quit-at-boundary t)     ;; Hide the pop-up if you type a space
+  
+    :init
+    ;; Allow TAB to always complete
+    (setq tab-always-indent 'complete)
+  
+    ;; Enable Corfu globally in all buffers
+    (global-corfu-mode 1))
+#+end_src
+
+** In the minibuffer (Vertico, Consult, Embark)
+  #+begin_src emacs-lisp
+    ;; M-x package-refresh-contents - to refresh the contents
+
+    ;; The `vertico' package applies a vertical layout to the minibuffer.
+    ;; It also pops up the minibuffer eagerly so we can see the available
+    ;; options without further interactions.  This package is very fast
+    ;; and "just works", though it also is highly customisable in case we
+    ;; need to modify its behaviour.
+    ;;
+    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:cff33514-d3ac-4c16-a889-ea39d7346dc5
+    (use-package vertico
+        :ensure t
+        :config
+        (setq vertico-cycle t)
+        (setq vertico-resize nil)
+        (vertico-mode 1))
+
+    ;; The `marginalia' package provides helpful annotations next to
+    ;; completion candidates in the minibuffer.  The information on
+    ;; display depends on the type of content.  If it is about files, it
+    ;; shows file permissions and the last modified date.  If it is a
+    ;; buffer, it shows the buffer's size, major mode, and the like.
+    ;;
+    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:bd3f7a1d-a53d-4d3e-860e-25c5b35d8e7e
+    (use-package marginalia
+        :ensure t
+        :config
+        (marginalia-mode 1))
+
+    ;; The `orderless' package lets the minibuffer use an out-of-order
+    ;; pattern matching algorithm.  It matches space-separated words or
+    ;; regular expressions in any order.  In its simplest form, something
+    ;; like "ins pac" matches `package-menu-mark-install' as well as
+    ;; `package-install'.  This is a powerful tool because we no longer
+    ;; need to remember exactly how something is named.
+    ;;
+    ;; Note that Emacs has lots of "completion styles" (pattern matching
+    ;; algorithms), but let us keep things simple.
+    ;;
+    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:7cc77fd0-8f98-4fc0-80be-48a758fcb6e2
+    (use-package orderless
+        :ensure t
+        :config
+        (setq completion-styles '(orderless basic)))
+
+    ;; The `embark' package lets you target the thing or context at point
+    ;; and select an action to perform on it.  Use the `embark-act'
+    ;; command while over something to find relevant commands.
+    ;;
+    ;; When inside the minibuffer, `embark' can collect/export the
+    ;; contents to a fully fledged Emacs buffer.  The `embark-collect'
+    ;; command retains the original behaviour of the minibuffer, meaning
+    ;; that if you navigate over the candidate at hit RET, it will do what
+    ;; the minibuffer would have done.  In contrast, the `embark-export'
+    ;; command reads the metadata to figure out what category this is and
+    ;; places them in a buffer whose major mode is specialised for that
+    ;; type of content.  For example, when we are completing against
+    ;; files, the export will take us to a `dired-mode' buffer; when we
+    ;; preview the results of a grep, the export will put us in a
+    ;; `grep-mode' buffer.
+    ;;
+    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:61863da4-8739-42ae-a30f-6e9d686e1995
+    (use-package embark
+        :ensure t
+        :bind (("C-." . embark-act)
+            :map minibuffer-local-map
+            ("C-c C-c" . embark-collect)
+            ("C-c C-e" . embark-export)))
+
+    (use-package consult
+        :ensure t
+        :bind (;; A recursive grep
+            ("M-s M-g" . consult-grep)
+            ;; Search for files names recursively
+            ("M-s M-f" . consult-find)
+            ;; Search through the outline (headings) of the file
+            ("M-s M-o" . consult-outline)
+            ;; Search the current buffer
+            ("M-s M-l" . consult-line)
+            ;; Switch to another buffer, or bookmarked file, or recently
+            ;; opened file.
+            ("M-s M-b" . consult-buffer)))
+    ;; The `embark-consult' package is glue code to tie together `embark'
+    ;; and `consult'.
+    (use-package embark-consult
+        :ensure t)
+
+    ;; The `wgrep' packages lets us edit the results of a grep search
+    ;; while inside a `grep-mode' buffer.  All we need is to toggle the
+    ;; editable mode, make the changes, and then type C-c C-c to confirm
+    ;; or C-c C-k to abort.
+    ;;
+    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:9a3581df-ab18-4266-815e-2edd7f7e4852
+    (use-package wgrep
+        :ensure t
+        :bind ( :map grep-mode-map
+                ("e" . wgrep-change-to-wgrep-mode)
+                ("C-x C-q" . wgrep-change-to-wgrep-mode)
+                ("C-c C-c" . wgrep-finish-edit)))
+
+    ;; The built-in `savehist-mode' saves minibuffer histories.  Vertico
+    ;; can then use that information to put recently selected options at
+    ;; the top.
+    ;;
+    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:25765797-27a5-431e-8aa4-cc890a6a913a
+    (savehist-mode 1)
+
+    ;; The built-in `recentf-mode' keeps track of recently visited files.
+    ;; You can then access those through the `consult-buffer' interface or
+    ;; with `recentf-open'/`recentf-open-files'.
+    ;;
+    ;; I do not use this facility, because the files I care about are
+    ;; either in projects or are bookmarked.
+    (recentf-mode 1)
+
+    #+end_src
+
+* 6 Files and Frames
+
+** Dired
+#+begin_src emacs-lisp
+  ;; This buffer is for text that is not saved, and for Lisp evaluation.
+  ;; To create a file, visit it with C-c f and enter text in its buffer.
+
+  ;; Get vertical mode in Buffer
+  (setq vertico-resize nil)
+  (vertico-mode 1)
+
+  ;; To view the detailed info in buffer
+  (marginalia-mode 1)
+  ;;(marginalia-mode -1)
+
+  ;; Avoid deleting whole file path, start from ~
+  (file-name-shadow-mode 1)
+  ;; This works with `file-name-shadow-mode' enabled.  When you are in
+  ;; a sub-directory and use, say, `find-file' to go to your home '~/'
+  ;; or root '/' directory, Vertico will clear the old path to keep
+  ;; only your current input.
+  (add-hook 'rfn-eshadow-update-overlay-hook #'vertico-directory-tidy)
+
+  ;; Hook to hide the dir details when in dired mode
+  (add-hook 'dired-mode-hook #'dired-hide-details-mode)
+
+  ;; Avoid permentantly delete files
+  (setq delete-by-moving-to-trash t)
+
+  ;; Auto-suggest other dired window as target
+  (setq dired-dwim-target t)
+
+  ;; Create destination dirs automatically if they don't exist
+  (setq dired-create-destination-dirs 'ask)
+#+end_src
+
+** Reload Emacs Config file
 #+begin_src emacs-lisp
   (defun reload-init-file ()
     (interactive)
@@ -226,7 +512,7 @@ Reload Emacs Config file
 
 #+end_src
 
-Shortcuts to Open Browser
+** Shortcuts to Open Browser
 #+BEGIN_SRC emacs-lisp
   (defun open-web-page (url)
     "Open a web page in the default browser."
@@ -240,7 +526,7 @@ Shortcuts to Open Browser
   (global-set-key (kbd "C-c y") 'go_open_ymusic)
 #+END_SRC
 
-Collapse Blank Lines
+** Collapse Blank Lines
 Squeeze every run of blank lines into a single blank line, in the region or
 the whole buffer. Lines holding only spaces/tabs count as blank.
 #+begin_src emacs-lisp
@@ -261,7 +547,7 @@ the whole buffer. Lines holding only spaces/tabs count as blank.
       (message "Collapsed %d run%s of blank lines" count (if (= count 1) "" "s"))))
 #+end_src
 
-Named Frames
+** Named Frames
 Name a frame to save its window layout, then pick the name to jump back to it,
 or to rebuild it after it was closed. =savehist= keeps them across restarts.
 
@@ -385,54 +671,170 @@ or to rebuild it after it was closed. =savehist= keeps them across restarts.
   (global-set-key (kbd "C-c F d") 'vs_frame/forget)
 #+end_src
 
-Org Mode Helper Script
-Set the tabs to 2 spaces
+** Quit from the last client frame
+- =:wqall=, =:qall= and =C-x C-c= in the last emacsclient window fail with
+  "Attempt to delete the sole visible or iconified frame" once Corfu has made
+  its hidden popup frame: Emacs counts the popup as another window. All three
+  call =save-buffers-kill-terminal=, so skip child frames there.
+
+#+begin_src emacs-lisp
+  (defun vs_emacs/quit-ignoring-child-frames (orig-fun &optional arg)
+    "Quit Emacs from the last client frame, else call ORIG-FUN with ARG.
+  Child frames (e.g. Corfu's popup) do not count as other frames."
+    (if (and (eq (frame-parameter nil 'client) 'nowait)
+             (not (seq-some (lambda (frame)
+                              (and (not (eq frame (selected-frame)))
+                                   (not (frame-parent frame))))
+                            (frame-list))))
+        (save-buffers-kill-emacs arg)
+      (funcall orig-fun arg)))
+
+  (advice-add 'save-buffers-kill-terminal :around
+              #'vs_emacs/quit-ignoring-child-frames)
+#+end_src
+
+* 7 Org
+
+** Core
+TAB inserts spaces up to the next multiple of 2. Org needs =tab-width= to be 8
+and warns about anything else, so set the tab stops instead.
 #+begin_src emacs-lisp
   (add-hook 'org-mode-hook
           (lambda ()
             (setq indent-tabs-mode nil)
-            (setq tab-width 2)
+            (setq-local tab-stop-list '(2 4)) ; the last gap repeats: 6, 8, ...
             (local-set-key (kbd "TAB") 'tab-to-tab-stop)))
 #+end_src
 
-#+BEGIN_SRC emacs-lisp
-  (defun vs_org/opened_buffer_files ()
-    "Return the list of files currently opened in emacs"
-    (delq nil
-          (mapcar (lambda (x)
-                    (if (and (buffer-file-name x)
-                             (string-match "\\.org$"
-                                           (buffer-file-name x)))
-                        (buffer-file-name x)))
-                  (buffer-list))))
+#+begin_src emacs-lisp
+  (use-package org
+    :ensure t
+    :custom
+    ;; Require {} for sub/superscripts to prevent paths with underscores from breaking
+    (org-export-with-sub-superscripts '{})
+    (org-use-sub-superscripts '{})
+    ;; Allow manual #+ATTR_ORG tags to work, but don't enforce a global default
+    (org-image-actual-width nil))
 
-  (defun vs_org/switch_refile_to_buffers() "Show Projects in Pipeline." 
+  (use-package org-bullets
+    :ensure t
+    :config
+    (setq org-bullets-bullet-list '("◉" "○" "●" "○" "●" "○" "●"))
+    (add-hook 'org-mode-hook (lambda () (org-bullets-mode 1))))
+
+  (setq org-attach-id-dir vs_path/attach)
+
+  (defun vs/gtd_copy_id_to_clipboard() "Copy an ID link with the
+             headline to killring, if no ID is there then create a new unique
+             ID.  This function works only in org-mode or org-agenda buffers. 
+             The purpose of this function is to easily construct id:-links to 
+             org-mode items. If its assigned to a key it saves you marking the
+             text and copying to the killring."
          (interactive)
-         (setq org-refile-targets '((vs_org/opened_buffer_files :maxlevel . 9)))
-         (setq org-refile-use-outline-path 'file))
+         (when (eq major-mode 'org-agenda-mode) ;if we are in agenda mode we switch to orgmode
+           (org-agenda-show)
+           (org-agenda-goto))       
+         (when (eq major-mode 'org-mode) ; do this only in org-mode buffers
+           (setq mytmphead (nth 4 (org-heading-components)))
+           (setq mytmpid (funcall 'org-id-get-create))
+           (setq mytmplink (format "[[id:%s][%s]]" mytmpid mytmphead))
+           (kill-new mytmplink)
+           (message "Copied %s to killring (clipboard)" mytmplink)))
+  (global-set-key (kbd "C-c i") 'vs/gtd_copy_id_to_clipboard)
+  (global-set-key (kbd "C-c c") 'org-capture)
+  (global-set-key (kbd "C-c a") 'org-agenda)
+  (define-key org-mode-map (kbd "C-c o") 'org-open-at-point)
 
-  (defun vs_org/archive_cancelled_tasks ()
-    "Archive all cancelled tasks in the current buffer or region. A cancelled task is one with a CANCELLED keyword state."
+  (evil-define-key 'normal org-mode-map (kbd "TAB") 'org-cycle) ;; C-h k <TAB> to confirm override
+#+end_src
+
+** Agenda and TODO
+#+begin_src emacs-lisp
+  ;; Set Org directory
+  ;;(setq org-directory "~/gtd")
+  ;;(setq org-agenda-files '("backlog.org" "projects.org" "tickler.org"))
+
+  (setq org-log-into-drawer t) ;; C-c C-z - start notes
+  (setq org-clock-into-drawer "CLOCKING")
+  (setq org-log-reschedule 'time) ;; To disable - (setq org-log-reschedule nil)
+  (setq org-log-done 'note) ;; To disable - (setq org-log-done nil)
+  (setq org-clock-sound t)
+
+  ;; Add a hook that will log when we activate a task by creating an "ACTIVATED" property the first time the task enters the NEXT state
+  (defun log-todo-next-creation-date (&rest ignore)
+    "Log NEXT creation time in the property drawer under the key 'ACTIVATED'"
+    (when (and (string= (org-get-todo-state) "NEXT")
+               (not (org-entry-get nil "ACTIVATED")))
+      (org-entry-put nil "ACTIVATED" (format-time-string "[%Y-%m-%d]"))))
+  (add-hook 'org-after-todo-state-change-hook #'log-todo-next-creation-date)
+
+  (setq org-agenda-prefix-format
+        '((agenda . " %i %-12:c%?-12t% s")
+          (todo   . " ")
+          (tags   . " %i %-12:c")
+          (search . " %i %-12:c")))
+
+  ;; Automatic saving after refilling
+  (setq org-agenda-files 
+        (mapcar 'file-truename 
+                (file-expand-wildcards (concat vs_path/gtd "*.org"))))
+
+  ;; Make current org mode only file 
+  (defun vs_org/org-agenda-current-buffer ()
     (interactive)
-    (let ((count 0))
-      (if (region-active-p)
-          (org-map-entries
-           (lambda ()
-             (when (string= (org-get-todo-state) "CANCELLED")
-               (setq count (1+ count))
-               (org-archive-subtree)))
-           nil 'region)
-        (org-map-entries
-         (lambda ()
-           (when (string= (org-get-todo-state) "CANCELLED")
-             (setq count (1+ count))
-             (org-archive-subtree)))))
-      (message "Archived %d cancelled task%s"
-               count (if (= count 1) "" "s"))))
+    (let ((org-agenda-files (list (buffer-file-name (current-buffer)))))
+      (org-agenda)))
 
-  ;; Optional: Add a key binding
-  (global-set-key (kbd "C-c C-x C-a") 'vs_org/archive_cancelled_tasks)
+  ;; Fix me - how to use Hydra for helper function
+  ;;(define-key global-map (kbd "C-c a") #'org-agenda-current-buffer)
+#+end_src
 
+*** Create a Schedule
+#+begin_src emacs-lisp
+  ;; 1. Define your customizable list of templates
+  (defvar my-org-schedule-templates
+    `(("WFH"     . ,(concat vs_path/templates "tpl_sch_wfh.txt"))
+      ("Office"  . ,(concat vs_path/templates "tpl_sch_ofc.txt"))
+      ("Weekend"  . ,(concat vs_path/templates "tpl_sch_weekend.txt")))
+    "An alist mapping schedule names to their template file paths.")
+
+  ;; 2. The single interactive function
+  (defun vs_org/my-org-create-schedule ()
+    "Prompt for a schedule template and a date, then insert it with replaced tags."
+    (interactive)
+    ;; Prompt for the template choice using the keys from our alist
+    (let* ((template-choice (completing-read "Select schedule template: " my-org-schedule-templates nil t))
+           ;; Extract the filepath mapped to the user's choice
+           (filepath (cdr (assoc template-choice my-org-schedule-templates)))
+           (full-path (expand-file-name filepath)))
+    
+      ;; Verify the file actually exists
+      (if (not (file-exists-p full-path))
+          (message "Error: Template file %s not found!" full-path)
+      
+        ;; Prompt for the date using Org's built-in calendar
+        (let* ((time (org-read-date nil t))
+               (date-full (format-time-string "%Y-%m-%d %a" time))
+               (date-short (format-time-string "%Y-%m-%d" time))
+               template-content)
+        
+          ;; Read the file silently
+          (setq template-content
+                (with-temp-buffer
+                  (insert-file-contents full-path)
+                  (buffer-string)))
+        
+          ;; Replace the {{DATE_FULL}} and {{DATE_SHORT}} placeholders
+          (setq template-content 
+                (replace-regexp-in-string "{{DATE_FULL}}" date-full template-content t t))
+          (setq template-content 
+                (replace-regexp-in-string "{{DATE_SHORT}}" date-short template-content t t))
+        
+          ;; Insert the final parsed string
+          (insert template-content)))))
+#+end_src
+
+#+begin_src emacs-lisp
   (defun vs_org/schedule_task (days-ahead start-time duration)
     "Schedule an interval in Org mode DAYS-AHEAD from today, at START-TIME, for DURATION minutes.
   DAYS-AHEAD is number of days from today (0 = today)
@@ -459,172 +861,175 @@ Set the tabs to 2 spaces
 
       (org-set-property "SCHEDULED_INTERVAL" 
                         (format "%s %s-%s" date start-time end-time))))
+#+end_src
+
+** Capture
+=C-c c= opens the menu. Templates live in =vs_path/templates=.
+
+#+begin_src emacs-lisp
+  ;; Org capture template
+  (setq org-capture-templates
+        `(("c" "Capture Company, Task, Book, Media")
+          ("cj" "Company entry" entry
+           (file+headline ,(concat vs_path/notes "/capture_companies.org") "Company")
+           (file ,(concat vs_path/templates "tpl_company.txt"))
+           :empty-lines-before 1)
+          ("ct" "TODO entry" entry
+           (file+headline ,(concat vs_path/backlog "backlog.org") "Backlog")
+           (file ,(concat vs_path/templates "tpl_todo.txt"))
+           :empty-lines-before 1)
+          ("cb" "Add Book to Read/Listen" entry
+           (file+headline ,(concat vs_path/notes "/capture_books.org") "Books To Read/Listen")
+           (file ,(concat vs_path/templates "tpl_book.txt"))
+           :empty-lines-before 1)
+          ("cm" "Media to Watch/Listen" entry
+           (file+headline ,(concat vs_path/notes "/capture_media.org") "Media to Watch/Listen")
+           (file ,(concat vs_path/templates "tpl_media.txt"))
+           :empty-lines-before 1)
+          ("cl" "Bookmark" entry
+           (file+headline ,(concat vs_path/backlog "bookmark.org") "Bookmarks")
+           (file ,(concat vs_path/templates "tpl_bookmark.txt"))
+           :empty-lines-before 1)
+          ("cy" "Things to Buy" entry
+           (file+headline ,(concat vs_path/backlog "things_to_buy.org") "Things To Buy")
+           (file ,(concat vs_path/templates "tpl_buy.txt"))
+           :empty-lines-before 1)
+          ("n" "TidBits/Ideas/Anec")
+          ("na" "Anec/Quotes Tidbits One-liner" entry
+           (file+headline ,(concat vs_path/notes "/capture_quotes.org") "Quotes/Anecdotes")
+           (file ,(concat vs_path/templates "tpl_quote.txt")) :empty-lines-before 1)
+          ("ni" "Add Idea to Marketplace" entry
+           (file+headline ,(concat vs_path/notes "/capture_ideas.org") "Idea MarketPlace")
+           (file ,(concat vs_path/templates "tpl_idea.txt"))
+           :empty-lines-before 1)
+          ("j" "Create Daily Journal" entry 
+           (file+function ,(concat vs_path/notes "/20241201T173755--Journal__daily_journal.org") org-reverse-datetree-goto-date-in-file) "* %?\nEntered on %U\n  %i\n  %a")
+          ("w" "Watch Later" entry
+           (file+headline ,(concat vs_path/notes "/capture_youtube.org") "Media to Watch/Listen")
+           (file ,(concat vs_path/templates "tpl_yt.txt"))
+           :empty-lines-before 1)
+          ("b" "Backlog" entry
+           (file+headline ,(concat vs_path/backlog "backlog.org") "Backlog")
+           (file ,(concat vs_path/templates "tpl_todo.txt"))
+           :empty-lines-before 1)))
+#+end_src
+
+*** org-reverse-datetree
+- Why?
+  For daily logs I need dates in desceding order wuth latest date on top
+- How?
+  
+Use this package to log the journal and review entries in descending date order
+#+BEGIN_SRC emacs-lisp
+;;  (use-package org-reverse-datetree
+;;    :ensure t)
+;;  (setq-default org-reverse-datetree-level-formats
+;;                '("%Y"                    ; year
+;;                  (lambda (time) (format-time-string "W%W/%m" (org-reverse-datetree-sunday time))) ; month
+;;                  "%d-%A"  ; date))
+
+(use-package org-reverse-datetree
+    :ensure t)
+(setq-default org-reverse-datetree-level-formats
+              '("%Y"                    ; year
+                (lambda (time) (format-time-string "W%W/%m" (org-reverse-datetree-sunday time))) ; month
+                "%d-%A"))  
+
 #+END_SRC 
 
-* Emacs Helper Packages 
-** Why? - Use Vim Modal editing keystorkes.
-#+BEGIN_SRC emacs-lisp
-  (use-package 
-    evil 
-    :ensure t 
-    :config 
-    (evil-mode 1))
-#+END_SRC
-
-- =:wqall=, =:qall= and =C-x C-c= in the last emacsclient window fail with
-  "Attempt to delete the sole visible or iconified frame" once Corfu has made
-  its hidden popup frame: Emacs counts the popup as another window. All three
-  call =save-buffers-kill-terminal=, so skip child frames there.
-
+** Refile and Archive
 #+begin_src emacs-lisp
-  (defun vs_emacs/quit-ignoring-child-frames (orig-fun &optional arg)
-    "Quit Emacs from the last client frame, else call ORIG-FUN with ARG.
-  Child frames (e.g. Corfu's popup) do not count as other frames."
-    (if (and (eq (frame-parameter nil 'client) 'nowait)
-             (not (seq-some (lambda (frame)
-                              (and (not (eq frame (selected-frame)))
-                                   (not (frame-parent frame))))
-                            (frame-list))))
-        (save-buffers-kill-emacs arg)
-      (funcall orig-fun arg)))
+  (setq org-refile-use-outline-path 'file)
+  (setq org-outline-path-complete-in-steps nil)
 
-  (advice-add 'save-buffers-kill-terminal :around
-              #'vs_emacs/quit-ignoring-child-frames)
+  ;; Save the corresponding buffers
+  (defun gtd-save-org-buffers ()
+    "Save `org-agenda-files' buffers without user confirmation.  See also `org-save-all-org-buffers'"
+    (interactive)
+    (message "Saving org-agenda-files buffers...")
+    (save-some-buffers t (lambda () 
+                           (when (member (buffer-file-name) org-agenda-files) 
+                             t)))
+    (message "Saving org-agenda-files buffers... done"))
+
+  ;; Add it after refile
+  (advice-add 'org-refile :after
+              (lambda (&rest _)
+                (gtd-save-org-buffers)))
+#+end_src
+
+*** Update refile target to include all open org files
+#+begin_src emacs-lisp
+;; Create the refile target with all open org files
+(defun vs_org/refile-opened-org-files ()
+  "Return list of currently open .org files."
+  (delq nil
+        (mapcar (lambda (buf)
+                  (when (string-match "\\.org$" (or (buffer-file-name buf) ""))
+                    (buffer-file-name buf)))
+                (buffer-list))))
+
+(setq org-refile-targets '((vs_org/refile-opened-org-files :maxlevel . 9)))
 #+end_src
 
 #+begin_src emacs-lisp
-(use-package which-key
-  :defer 0
-  :diminish which-key-mode
-  :config
-  (which-key-mode)
-  (setq which-key-idle-delay 1))
+  (defun vs_org/opened_buffer_files ()
+    "Return the list of files currently opened in emacs"
+    (delq nil
+          (mapcar (lambda (x)
+                    (if (and (buffer-file-name x)
+                             (string-match "\\.org$"
+                                           (buffer-file-name x)))
+                        (buffer-file-name x)))
+                  (buffer-list))))
+
+  (defun vs_org/switch_refile_to_buffers() "Show Projects in Pipeline." 
+         (interactive)
+         (setq org-refile-targets '((vs_org/opened_buffer_files :maxlevel . 9)))
+         (setq org-refile-use-outline-path 'file))
 #+end_src
 
-** Hydra Package
-- To quickly open directories and files
-- Reduce context switching time
-
+*** Refile within the same file
 #+begin_src emacs-lisp
-  (use-package hydra
-    :ensure t)
+(defun vs_org/go_use_same_refile()
+  "Refile the current heading within the same file."
+  (interactive)
+  (let ((org-refile-targets '((nil :maxlevel . 3)))) ; Adjust maxlevel as needed
+    (org-refile)))
 
-  (defhydra hydra-zoom (global-map "<f2>")
-    "zoom"
-    ("g" text-scale-increase "in")
-    ("l" text-scale-decrease "out"))
+;; Bind the custom refile function to a key
+(with-eval-after-load 'org
+  (define-key org-mode-map (kbd "C-c r") #'vs_org/go_use_same_refile))
+#+END_SRC 
 
-  (defhydra hydra-dired (:exit t)
-    "dired navigation"
-    ("w" (dired "~/web") "Web")
-    ("n" (dired "~/notes") "Notes"))
+*** Archive cancelled tasks
+#+begin_src emacs-lisp
+  (defun vs_org/archive_cancelled_tasks ()
+    "Archive all cancelled tasks in the current buffer or region. A cancelled task is one with a CANCELLED keyword state."
+    (interactive)
+    (let ((count 0)
+          ;; Otherwise, with a region, `org-archive-subtree' archives every
+          ;; task in it instead of only the one at point
+          (org-loop-over-headlines-in-active-region nil))
+      (org-map-entries
+       (lambda ()
+         (when (string= (org-get-todo-state) "CANCELLED")
+           (setq count (1+ count))
+           ;; The next task moves up to this spot; continue here, not after it
+           (setq org-map-continue-from (point))
+           (org-archive-subtree)))
+       nil (when (use-region-p) 'region))
+      (message "Archived %d cancelled task%s"
+               count (if (= count 1) "" "s"))))
 
-  (global-set-key (kbd "C-c d") 'hydra-dired/body)
-
-  (defhydra go-open-files ()
-    "Open files"
-    ("c" (lambda () (interactive) (find-file "~/emacs_config/basic.org")) "Open Config file")
-    ("i" (lambda () (interactive) (find-file "~/beorg/inbox.org")) "Open Inbox")
-    ("a" (lambda () (interactive) (find-file "~/4dx/4dx.org")) "Open 4DX")
-    ("f" (lambda () (interactive) (find-file "~/emacs_config/feeds.org")) "Open Feeds")
-    ("q" nil "quit"))
-
-  (global-set-key (kbd "C-c g") 'go-open-files/body)
+  ;; Not under C-c C-x: Org's own archive commands are there
+  (define-key org-mode-map (kbd "C-c A") #'vs_org/archive_cancelled_tasks)
 #+end_src
 
-* Navigation with emacs (Marks and Bookmarks)
-Hydra is a prereq
+** Babel and Diagrams
 #+begin_src emacs-lisp
-
-  (defhydra hydra-registers (:color blue :hint nil)
-    "
-    ^Registers^
-    ^---------^
-    _m_: Mark/Save position...
-    _j_: Jump to register...
-    _q_: Quit
-    "
-    ("m" point-to-register "mark")
-    ("j" jump-to-register "jump")
-    ("q" nil "quit"))
-
-  ;; Bind it to C-c m
-  (global-set-key (kbd "C-c m") 'hydra-registers/body)
-
-  (defhydra hydra-bookmarks (:color blue :hint nil)
-    "
-    ^Bookmarks^
-    ^---------^
-    _m_: Mark/Set bookmark...
-    _j_: Jump to bookmark...
-    _l_: List all bookmarks
-    _d_: Delete bookmark...
-    _q_: Quit
-    "
-    ("m" bookmark-set "set")
-    ("j" bookmark-jump "jump")
-    ("l" bookmark-bmenu-list "list")
-    ("d" bookmark-delete "delete")
-    ("q" nil "quit"))
-
-  ;; Bind it to C-c b (b for bookmarks)
-  (global-set-key (kbd "C-c b") 'hydra-bookmarks/body)
-#+end_src
-
-* Emacs code completion
-
-Use of Corfu package for autocompletion
-
-#+begin_src emacs-lisp
-  ;; 1. Explicitly ensure 'compat' is installed and loaded FIRST.
-  ;; This prevents the missing 'static-if' macro error during Corfu's compilation and hooks.
-  (use-package compat
-    :ensure t)
-
-  ;; 2. Now safely load and configure Corfu.
-  (use-package corfu
-    :ensure t
-    :custom
-    (corfu-auto t)                 ;; Automatically pop up the completion UI
-    (corfu-auto-prefix 2)          ;; Trigger autocomplete after typing 2 characters
-    (corfu-auto-delay 0.1)         ;; Wait a split second before popping up
-    (corfu-cycle t)                ;; When you hit the bottom of the list, loop to the top
-    (corfu-quit-no-match t)        ;; Hide the pop-up if what you typed doesn't match anything
-    (corfu-quit-at-boundary t)     ;; Hide the pop-up if you type a space
-  
-    :init
-    ;; Allow TAB to always complete
-    (setq tab-always-indent 'complete)
-  
-    ;; Enable Corfu globally in all buffers
-    (global-corfu-mode 1))
-#+end_src
-
-* Org Mode configuration
-** Org Mode Packages
-
-#+begin_src emacs-lisp
-  (use-package org
-    :ensure t
-    :custom
-    ;; Require {} for sub/superscripts to prevent paths with underscores from breaking
-    (org-export-with-sub-superscripts '{})
-    (org-use-sub-superscripts '{})
-    ;; Allow manual #+ATTR_ORG tags to work, but don't enforce a global default
-    (org-image-actual-width nil))
-
-  (use-package ox-twbs
-    :ensure t
-    :after org)
-
-  (use-package org-bullets
-    :ensure t
-    :config
-    (setq org-bullets-bullet-list '("◉" "○" "●" "○" "●" "○" "●"))
-    (add-hook 'org-mode-hook (lambda () (org-bullets-mode 1))))
-
   (setq org-babel-python-command "python3")
-  (setq org-plantuml-jar-path (expand-file-name "~/projects/org_mode/org-mode-test/plantuml-1.2024.5.jar"))
+  (setq org-plantuml-jar-path (expand-file-name vs_path/plantuml-jar))
   (add-to-list 'org-src-lang-modes '("plantuml" . plantuml))
 
   (org-babel-do-load-languages
@@ -640,12 +1045,115 @@ Use of Corfu package for autocompletion
      (plantuml . t)
      (latex . t)
      (org . t)))
+#+end_src
 
-  ;; Set Org directory
-  ;;(setq org-directory "~/gtd")
-  ;;(setq org-agenda-files '("backlog.org" "projects.org" "tickler.org"))
+*** Graphwiz/Dot install
+#+begin_src emacs-lisp
+  (use-package graphviz-dot-mode
+    :ensure t
+    :config
+    (setq graphviz-dot-indent-width 4))
+#+end_src
 
-  (setq org-attach-id-dir "~/org_attach/")
+*** Code formatting in Org mode block
+#+begin_src emacs-lisp
+  ;; indent functions
+  ;; No tabs
+  ;;(setq-default tab-always-indent t) 
+
+  (defun vs_utils/indent_org_block_automatically ()
+    (interactive)
+    (when (org-in-src-block-p)
+      (org-edit-special)
+      (indent-region (point-min) (point-max))
+      (org-edit-src-exit)))
+
+  (define-key org-mode-map
+              (kbd "C-c C-i") #'vs_utils/indent_org_block_automatically)
+
+#+end_src
+
+** Images and LaTeX
+
+*** org-download
+- Package to copy paste images from clipboard
+- How to use ti
+#+begin_src emacs-lisp
+  ; Prereq - brew insall pngpaste 
+  ; org-downaload package
+  (use-package org-download
+    :after org
+    :config
+    (org-download-enable)
+    :custom
+    (org-download-method 'directory)
+    (org-download-image-dir vs_path/images)
+    (org-download-heading-lvl nil)
+    (org-download-timestamp "%Y%m%d-%H%M%S_")
+    (org-download-backend 'url-retrieve)
+    (org-download-screenshot-method (concat vs_path/pngpaste " %s"))
+    ;; Absolute image links, so exports outside the note's dir (/tmp) find them
+    (org-download-abbreviate-filename-function #'expand-file-name)
+    :bind
+;Ctrl-Option-y
+    ("C-M-y" . org-download-screenshot) 
+    :config
+    (require 'org-download))
+
+  ;; Org reads the FIRST :width among the image's #+ATTR_* lines, so a
+  ;; second tag stacked under an old one is ignored. Update in place instead.
+  ;; Needs `org-image-actual-width' nil (set in the org use-package above).
+  (defun vs_org/set-image-width (width)
+    "Set the #+ATTR_ORG: :width of the image at point and redisplay it."
+    (interactive "sImage width (e.g., 400 or 50%%): ")
+    (let ((par (org-element-lineage (org-element-context) '(paragraph) t)))
+      (unless par (user-error "Point is not on an image link"))
+      (save-excursion
+        (goto-char (org-element-property :begin par))
+        ;; Point is now on the first #+ATTR_* line (or the link if none).
+        (if (re-search-forward "^[ \t]*#\\+attr_org:.*?:width +\\(\\S-+\\)"
+                               (org-element-property :post-affiliated par) t)
+            (replace-match width t t nil 1)
+          ;; Insert on top, ahead of any #+ATTR_HTML :width, so it wins.
+          (insert (format "#+ATTR_ORG: :width %s\n" width))))
+      (org-redisplay-inline-images)))
+
+#+end_src
+
+*** Tikz packages
+PreReq to run the workflow
+- brew install imagemagick
+- brew install ghostscript
+#+begin_src emacs-lisp
+  (use-package texfrag
+    :ensure t
+    :hook (org-mode . texfrag-mode) ;; Enable texfrag-mode in Org mode
+    :config
+    ;; Optional: Set additional LaTeX header for Org mode
+    (setq texfrag-org-add-to-header "\\usepackage{amsmath,amssymb}")
+    
+    ;; Optional: Adjust scaling factor for previews
+    (setq texfrag-scale 1.5)
+    ;; texfrag-mode forces `org-html-with-latex' to dvipng in every Org buffer,
+    ;; so HTML export shells out to latex+dvipng per fragment and fails on any
+    ;; fragment it can't render. Keep texfrag for in-buffer previews, but
+    ;; export math with MathJax (the Org default) instead.
+    (add-hook 'texfrag-mode-hook
+              (lambda () (setq-local org-html-with-latex t))))
+
+  (setq org-latex-create-formula-image-program 'imagemagick)
+  (add-to-list 'org-latex-packages-alist '("" "tikz" t))
+
+ (eval-after-load "preview"
+  '(add-to-list 'preview-default-preamble "\\PreviewEnvironment{tikzpicture}" t))
+
+#+end_src
+
+** Export
+#+begin_src emacs-lisp
+  (use-package ox-twbs
+    :ensure t
+    :after org)
 
   ;; TODO use these
   ;;(ol-bbdb ol-bibtex ol-docview ol-eww ol-gnus org-habit ol-info ol-irc ol-mhe ol-rmail ol-w3m)))
@@ -701,19 +1209,6 @@ Use of Corfu package for autocompletion
     ;; (setq org-md-export-headline-offset 1) ; This would make Org level 1 -> Markdown level 2
     )
 
-  (defun move-cancelled-tasks-to-archive ()
-    "Move cancelled tasks to the archive."
-    (interactive)
-    (save-mark-and-excursion
-      (org-map-entries
-       (lambda ()
-         (when (string= (org-get-todo-state) "CANCELLED")
-           (org-archive-subtree))))
-      "/+CANCELLED" 'file))
-
-  ;; Bind the function to a key
-  (global-set-key (kbd "C-c C-x a") 'move-cancelled-tasks-to-archive)
-
   ;; FixME
   ;; Define a function to export Org files to HTML
   ;;(defun my-export-to-html ()
@@ -723,168 +1218,10 @@ Use of Corfu package for autocompletion
   ;;
              ;;;; Customize key binding for HTML export
   ;;(global-set-key (kbd "C-c e h") 'my-export-to-html)
-
-  (defun vs/gtd_copy_id_to_clipboard() "Copy an ID link with the
-             headline to killring, if no ID is there then create a new unique
-             ID.  This function works only in org-mode or org-agenda buffers. 
-             The purpose of this function is to easily construct id:-links to 
-             org-mode items. If its assigned to a key it saves you marking the
-             text and copying to the killring."
-         (interactive)
-         (when (eq major-mode 'org-agenda-mode) ;if we are in agenda mode we switch to orgmode
-           (org-agenda-show)
-           (org-agenda-goto))       
-         (when (eq major-mode 'org-mode) ; do this only in org-mode buffers
-           (setq mytmphead (nth 4 (org-heading-components)))
-           (setq mytmpid (funcall 'org-id-get-create))
-           (setq mytmplink (format "[[id:%s][%s]]" mytmpid mytmphead))
-           (kill-new mytmplink)
-           (message "Copied %s to killring (clipboard)" mytmplink)))
-  (global-set-key (kbd "C-c i") 'vs/gtd_copy_id_to_clipboard)
-  (global-set-key (kbd "C-c c") 'org-capture)
-  (global-set-key (kbd "C-c a") 'org-agenda)
-  (define-key org-mode-map (kbd "C-c o") 'org-open-at-point)
-
-  (defun vs_org/link_pdf ()
-    "Insert an Org link to a PDF, asking for the book title as its description.
-  If the current line is just a path to an existing PDF, turn it into the link;
-  otherwise prompt for the PDF file."
-    (interactive)
-    (let* ((line (string-trim (buffer-substring-no-properties
-                               (line-beginning-position) (line-end-position))))
-           (on-path (and (string-suffix-p ".pdf" line t)
-                         (file-exists-p (expand-file-name line))))
-           (file (if on-path
-                     (expand-file-name line)
-                   (read-file-name "PDF: " "~/Dropbox/plain_docs/area/" nil t nil
-                                   (lambda (f) (or (file-directory-p f)
-                                                   (string-suffix-p ".pdf" f t))))))
-           (title (read-string "Book title: "
-                               (capitalize (replace-regexp-in-string
-                                            "[_-]" " " (file-name-base file))))))
-      (when on-path
-        (delete-region (line-beginning-position) (line-end-position)))
-      (insert (org-link-make-string (concat "pdf:" (abbreviate-file-name file)) title))))
-
-  (evil-define-key 'normal org-mode-map (kbd "TAB") 'org-cycle) ;; C-h k <TAB> to confirm override
-
-  (setq org-log-into-drawer t) ;; C-c C-z - start notes
-  (setq org-clock-into-drawer "CLOCKING")
-  (setq org-log-reschedule 'time) ;; To disable - (setq org-log-reschedule nil)
-  (setq org-log-done 'note) ;; To disable - (setq org-log-done nil)
-  (setq org-clock-sound t)
-
-  (setq org-refile-use-outline-path 'file)
-  (setq org-outline-path-complete-in-steps nil)
-
-  ;; Add a hook that will log when we activate a task by creating an "ACTIVATED" property the first time the task enters the NEXT state
-  (defun log-todo-next-creation-date (&rest ignore)
-    "Log NEXT creation time in the property drawer under the key 'ACTIVATED'"
-    (when (and (string= (org-get-todo-state) "NEXT")
-               (not (org-entry-get nil "ACTIVATED")))
-      (org-entry-put nil "ACTIVATED" (format-time-string "[%Y-%m-%d]"))))
-  (add-hook 'org-after-todo-state-change-hook #'log-todo-next-creation-date)
-
-  (setq org-agenda-prefix-format
-        '((agenda . " %i %-12:c%?-12t% s")
-          (todo   . " ")
-          (tags   . " %i %-12:c")
-          (search . " %i %-12:c")))
-
-  ;; Automatic saving after refilling
-  (setq org-agenda-files 
-        (mapcar 'file-truename 
-                (file-expand-wildcards "~/gtd/*.org")))
-
-  ;; Save the corresponding buffers
-  (defun gtd-save-org-buffers ()
-    "Save `org-agenda-files' buffers without user confirmation.  See also `org-save-all-org-buffers'"
-    (interactive)
-    (message "Saving org-agenda-files buffers...")
-    (save-some-buffers t (lambda () 
-                           (when (member (buffer-file-name) org-agenda-files) 
-                             t)))
-    (message "Saving org-agenda-files buffers... done"))
-
-  ;; Add it after refile
-  (advice-add 'org-refile :after
-              (lambda (&rest _)
-                (gtd-save-org-buffers)))
-
 #+end_src
 
-* Org Mode Helper Functions
-** Update refile target to include all open org files
+*** Export org mode current file to ics
 #+begin_src emacs-lisp
-;; Create the refile target with all open org files
-(defun vs_org/refile-opened-org-files ()
-  "Return list of currently open .org files."
-  (delq nil
-        (mapcar (lambda (buf)
-                  (when (string-match "\\.org$" (or (buffer-file-name buf) ""))
-                    (buffer-file-name buf)))
-                (buffer-list))))
-
-(setq org-refile-targets '((vs_org/refile-opened-org-files :maxlevel . 9)))
-#+end_src
-
-** Create a Schedule 
-#+begin_src emacs-lisp
-  ;; 1. Define your customizable list of templates
-  (defvar my-org-schedule-templates
-    '(("WFH"     . "~/templates/tpl_sch_wfh.txt")
-      ("Office"  . "~/templates/tpl_sch_ofc.txt")
-      ("Weekend"  . "~/templates/tpl_sch_weekend.txt"))
-    "An alist mapping schedule names to their template file paths.")
-
-  ;; 2. The single interactive function
-  (defun vs_org/my-org-create-schedule ()
-    "Prompt for a schedule template and a date, then insert it with replaced tags."
-    (interactive)
-    ;; Prompt for the template choice using the keys from our alist
-    (let* ((template-choice (completing-read "Select schedule template: " my-org-schedule-templates nil t))
-           ;; Extract the filepath mapped to the user's choice
-           (filepath (cdr (assoc template-choice my-org-schedule-templates)))
-           (full-path (expand-file-name filepath)))
-    
-      ;; Verify the file actually exists
-      (if (not (file-exists-p full-path))
-          (message "Error: Template file %s not found!" full-path)
-      
-        ;; Prompt for the date using Org's built-in calendar
-        (let* ((time (org-read-date nil t))
-               (date-full (format-time-string "%Y-%m-%d %a" time))
-               (date-short (format-time-string "%Y-%m-%d" time))
-               template-content)
-        
-          ;; Read the file silently
-          (setq template-content
-                (with-temp-buffer
-                  (insert-file-contents full-path)
-                  (buffer-string)))
-        
-          ;; Replace the {{DATE_FULL}} and {{DATE_SHORT}} placeholders
-          (setq template-content 
-                (replace-regexp-in-string "{{DATE_FULL}}" date-full template-content t t))
-          (setq template-content 
-                (replace-regexp-in-string "{{DATE_SHORT}}" date-short template-content t t))
-        
-          ;; Insert the final parsed string
-          (insert template-content)))))
-#+end_src
-
-** Export org mode current file to ics
-#+begin_src emacs-lisp
-
-  ;; Make current org mode only file 
-  (defun vs_org/org-agenda-current-buffer ()
-    (interactive)
-    (let ((org-agenda-files (list (buffer-file-name (current-buffer)))))
-      (org-agenda)))
-
-  ;; Fix me - how to use Hydra for helper function
-  ;;(define-key global-map (kbd "C-c a") #'org-agenda-current-buffer)
-
   ;; Explort org file to ics
   (defun vs_org/org-export-ics ()
     "Export the current org buffer to an ICS file and report path."
@@ -896,72 +1233,40 @@ Use of Corfu package for autocompletion
   ;; Fix me - how to use Hydra for helper function
   ;; Bind directly in org-mode
   ;;(define-key org-mode-map (kbd "C-c e i") #'vs_org/org-export-ics)
-
 #+end_src
 
-** Code formatting in Org mode block
+*** Org-Config for Calender Workflow
+- Plan Day
+- Export the Planner in Calender
+- Calender Prmpting to  
+
 #+begin_src emacs-lisp
-  ;; indent functions
-  ;; No tabs
-  ;;(setq-default tab-always-indent t) 
-
-  (defun vs_utils/indent_org_block_automatically ()
-    (interactive)
-    (when (org-in-src-block-p)
-      (org-edit-special)
-      (indent-region (point-min) (point-max))
-      (org-edit-src-exit)))
-
-  (define-key org-mode-map
-              (kbd "C-c C-i") #'vs_utils/indent_org_block_automatically)
-
+  (setq org-icalendar-include-todo t
+      org-icalendar-use-scheduled '(todo-start event-if-todo)
+      org-icalendar-use-deadline '(todo-due event-if-todo)
+      org-icalendar-categories '(all-tags category)
+      org-icalendar-with-timestamps 'active)
 #+end_src
 
-* Org Mode Helper Packages
-** Graphwiz/Dot install
+*** Absolute image links in HTML exports
+Older notes still have relative image links (=file:../../area/images/...=).
+They resolve from the note in Emacs, but an HTML export to /tmp resolves them
+from /tmp and the images break. Rewrite them to absolute paths in the export
+copy only; the note itself is untouched.
 #+begin_src emacs-lisp
-  (use-package graphviz-dot-mode
-    :ensure t
-    :config
-    (setq graphviz-dot-indent-width 4))
+  (defun vs_org/export_absolute_file_links (backend)
+    "In an HTML export, turn relative file: links into absolute paths.
+  Runs on the export copy of the buffer, whose `default-directory' is the note's."
+    (when (org-export-derived-backend-p backend 'html)
+      (goto-char (point-min))
+      (while (re-search-forward "\\[\\[file:\\(\\.\\.?/[^]]+\\)\\]" nil t)
+        (replace-match (expand-file-name (match-string 1)) t t nil 1))))
+
+  (with-eval-after-load 'ox
+    (add-hook 'org-export-before-parsing-functions #'vs_org/export_absolute_file_links))
 #+end_src
-** org-reverse-datetree
-- Why?
-  For daily logs I need dates in desceding order wuth latest date on top
-- How?
-  
-Use this package to log the journal and review entries in descending date order
-#+BEGIN_SRC emacs-lisp
-;;  (use-package org-reverse-datetree
-;;    :ensure t)
-;;  (setq-default org-reverse-datetree-level-formats
-;;                '("%Y"                    ; year
-;;                  (lambda (time) (format-time-string "W%W/%m" (org-reverse-datetree-sunday time))) ; month
-;;                  "%d-%A"  ; date))
 
-(use-package org-reverse-datetree
-    :ensure t)
-(setq-default org-reverse-datetree-level-formats
-              '("%Y"                    ; year
-                (lambda (time) (format-time-string "W%W/%m" (org-reverse-datetree-sunday time))) ; month
-                "%d-%A"))  
-
-#+END_SRC 
-
-** Org Refile Helper Functions
-#+begin_src emacs-lisp
-(defun vs_org/go_use_same_refile()
-  "Refile the current heading within the same file."
-  (interactive)
-  (let ((org-refile-targets '((nil :maxlevel . 3)))) ; Adjust maxlevel as needed
-    (org-refile)))
-
-;; Bind the custom refile function to a key
-(with-eval-after-load 'org
-  (define-key org-mode-map (kbd "C-c r") #'vs_org/go_use_same_refile))
-#+END_SRC 
-
-** Yasnippet 
+** Yasnippet
 - Why? 
 Org mode template to add structured content
 - How to use it?
@@ -975,46 +1280,202 @@ Verify the sub directory path to copy the path
      conf-mode
      snippet-mode) . yas-minor-mode-on)
     :init
-    (setq yas-snippet-dirs '("~/emacs_snippets"))
+    (setq yas-snippet-dirs (list vs_path/snippets))
     :config 
     (yas-global-mode 1))
 #+END_SRC
 
-* Dired Configuration
+* 8 Notes
+
+** Denote Package
+Use the package to capture the notes
 #+begin_src emacs-lisp
-  ;; This buffer is for text that is not saved, and for Lisp evaluation.
-  ;; To create a file, visit it with C-c f and enter text in its buffer.
+  (use-package denote
+    :ensure t)
+  
+  (setq denote-directory (expand-file-name vs_path/notes))
+  (setq denote-save-buffer-after-creation nil)
+  (setq denote-known-keywords '("emacs" "philosophy" "economics" "orgmode" "functionalProgramming" "project"))
+  ;; org-archive files keep their source note's identifier; hide them from
+  ;; Denote prompts, links and `denote-directory-files'.
+  (setq denote-excluded-files-regexp "\\.org_archive\\'")
+  ;; org LaTeX previews in ltximg/ are named after their note, so they carry
+  ;; its identifier too.
+  (setq denote-excluded-directories-regexp "\\`ltximg\\'")
 
-  ;; Get vertical mode in Buffer
-  (setq vertico-resize nil)
-  (vertico-mode 1)
+  (add-hook 'dired-mode-hook #'denote-dired-mode)
 
-  ;; To view the detailed info in buffer
-  (marginalia-mode 1)
-  ;;(marginalia-mode -1)
+  (let ((map global-map))
+    (define-key map (kbd "C-c n n") #'denote)
+    (define-key map (kbd "C-c n l") #'vs_denote/dired_open)
+    (define-key map (kbd "C-c n r") #'denote-dired-rename-file))
 
-  ;; Avoid deleting whole file path, start from ~
-  (file-name-shadow-mode 1)
-  ;; This works with `file-name-shadow-mode' enabled.  When you are in
-  ;; a sub-directory and use, say, `find-file' to go to your home '~/'
-  ;; or root '/' directory, Vertico will clear the old path to keep
-  ;; only your current input.
-  (add-hook 'rfn-eshadow-update-overlay-hook #'vertico-directory-tidy)
+  ;; Now we use our function to sluggify titles without affecting their
+  ;; letter casing.
+  ;;(setq denote-file-name-slug-functions
+  ;;      '((title . my-denote-sluggify-title) ; our function here
+  ;;        (signature . denote-sluggify-signature)
+  ;;        (keyword . identity)))
 
-  ;; Hook to hide the dir details when in dired mode
-  (add-hook 'dired-mode-hook #'dired-hide-details-mode)
+  ;;;; Our variant of the above, which does the same thing except from
+  ;;;; downcasing the string.
+  ;;(defun my-denote-sluggify-title (str)
+  ;;  "Make STR an appropriate slug for title."
+  ;;  (denote--slug-hyphenate (denote--slug-no-punct str)))
 
-  ;; Avoid permentantly delete files
-  (setq delete-by-moving-to-trash t)
-
-  ;; Auto-suggest other dired window as target
-  (setq dired-dwim-target t)
-
-  ;; Create destination dirs automatically if they don't exist
-  (setq dired-create-destination-dirs 'ask)
+  (defun vs_denote/dired_open ()
+    "Short cut to open the notes folder in dired."
+    (interactive)
+    (dired denote-directory))
 #+end_src
 
-* PDF Packages
+** Silo Navigation
+ #+begin_src emacs-lisp
+
+   ;;(setq consult-notes-file-dir-sources
+   ;;   `(("Denote Notes"  ?d ,(denote-directory))
+   ;;     ("Books"  ?b "~/Documents/books/")))
+   ;;
+   ;; (straight-use-package
+   ;;'(consult-denote :repo "protesilaos/consult-denote"))
+   ;;(use-package consult-denote
+   ;;    :ensure t)
+
+   (setq consult-notes-file-dir-sources
+         `(("Denote Notes"  ?d ,(denote-directory))
+           ("Web"  ?w ,vs_path/web-silo)))
+
+   ;; Consult follows the Denote silo you're in.
+   ;; Inside a silo listed in `vs/denote-silos' (or a subfolder), consult and
+   ;; denote use that silo; everywhere else they use the global
+   ;; `denote-directory' (the notes dir). The web silo's .dir-locals.el sets
+   ;; `denote-directory' for denote; this makes consult do the same.
+   (defvar vs/denote-silos (list vs_path/web-silo)
+     "Extra Denote silos besides the global `denote-directory'.")
+
+   (defun vs/denote-current-silo ()
+     "Silo containing `default-directory', else the global notes directory."
+     (let ((here (expand-file-name default-directory)))
+       (or (seq-find (lambda (silo) (file-in-directory-p here silo))
+                     (mapcar #'expand-file-name vs/denote-silos))
+           (file-name-as-directory (default-value 'denote-directory)))))
+
+   (defun vs/consult-find-silo (&optional arg)
+     "`consult-find' in the current silo. With C-u, prompt for a directory."
+     (interactive "P")
+     (consult-find (if arg t (vs/denote-current-silo))))
+
+   (defun vs/consult-grep-silo (&optional arg)
+     "`consult-grep' in the current silo. With C-u, prompt for a directory."
+     (interactive "P")
+     (consult-grep (if arg t (vs/denote-current-silo))))
+
+   (global-set-key (kbd "M-s M-f") #'vs/consult-find-silo)
+   (global-set-key (kbd "M-s M-g") #'vs/consult-grep-silo)
+    #+end_src
+
+** Tag Search
+  #+begin_src emacs-lisp
+    (defun vs/denote-list-files-by-tag (tag)
+      "Create an org-mode buffer listing all denote files with the given TAG.
+    When called interactively, prompts for the tag."
+      (interactive (list (read-string "Tag to list: " "system")))
+      ;; TODO: replace the "_%s\\b" regexp so TAG only matches a whole
+      ;; keyword (followed by another keyword or the extension).
+      (let* ((files (denote-directory-files (format "_%s\\b" tag)))
+             (buf (get-buffer-create (format "*Denote Tag: %s*" tag))))
+        (with-current-buffer buf
+          (erase-buffer)
+          (org-mode)
+          (insert (format "#+TITLE: Denote files tagged with '%s'\n\n" tag))
+          (if files
+              (dolist (file files)
+                (let ((title (denote-retrieve-title-or-filename file 'org))
+                      (id (denote-retrieve-filename-identifier file)))
+                  (insert (format "- [[denote:%s][%s]]\n" id title))))
+            (insert "No files found with this tag.\n"))
+          (goto-char (point-min)))
+        (pop-to-buffer buf)))
+
+    (let ((map global-map))
+      (define-key map (kbd "C-c n t") #'vs/denote-list-files-by-tag))
+  #+end_src
+
+** Web Silo Templates
+Create notes in the web silo (~/Dropbox/plain_docs/publish/web/) with the
+ox-hugo front matter for each part of the site. =publish.el= exports them.
+
+- =C-c n w= opens a menu: =w= Writing, =p= Project, =m= Misc, =a= Page
+- =M-x vs/denote-web-new= asks for the type instead
+
+Each command prompts for the title and keywords (as =denote= does), then
+asks whether to start as a draft. Denote writes =#+title=, =#+date=,
+=#+filetags= and =#+identifier=; the template adds the ox-hugo lines below
+them. The URL slug comes from the title (=publish.el= derives it); a Page
+asks for its slug because it becomes a top-level URL such as =/aboutme/=.
+
+#+begin_src emacs-lisp
+  (defvar vs/web-note-types
+    '((writing "posts"    "Blog post, listed on the home page (Writing)")
+      (project "projects" "Entry on the Project page")
+      (misc    "misc"     "Note on the Misc page")
+      (page    "/"        "Standalone page at the site root, e.g. /aboutme/"))
+    "Web silo note types: (TYPE HUGO-SECTION DESCRIPTION).")
+
+  (defun vs/web-front-matter (type slug draft)
+    "ox-hugo keywords for a TYPE note, inserted below Denote's front matter.
+  SLUG, when non-nil, sets the exported file name; DRAFT keeps it unpublished."
+    (concat (format "#+hugo_section: %s\n" (nth 1 (assq type vs/web-note-types)))
+            (when slug (format "#+export_file_name: %s\n" slug))
+            (when draft "#+hugo_draft: true\n")
+            "\n"))
+
+  (defun vs/web-read-type ()
+    "Ask for a key of `vs/web-note-types', showing each type's description."
+    (let ((completion-extra-properties
+           (list :annotation-function
+                 (lambda (c) (concat "  " (nth 2 (assq (intern c) vs/web-note-types)))))))
+      (intern (completing-read "Web note type: "
+                               (mapcar (lambda (e) (symbol-name (car e))) vs/web-note-types)
+                               nil t))))
+
+  (defun vs/denote-web-new (type)
+    "Create a TYPE note in the web silo with its ox-hugo front matter.
+  TYPE is a key of `vs/web-note-types'."
+    (interactive (list (vs/web-read-type)))
+    (let* ((denote-directory (car vs/denote-silos))
+           ;; Suggest only keywords already used in the web silo (Hugo tags),
+           ;; not the notes vocabulary in the global `denote-known-keywords'.
+           (denote-known-keywords nil)
+           (denote-infer-keywords t)
+           (title (denote-title-prompt))
+           (keywords (denote-keywords-prompt))
+           (slug (when (eq type 'page)
+                   (read-string "URL slug: " (denote-sluggify 'title title))))
+           (draft (y-or-n-p "Start as a draft (remove #+hugo_draft to publish)? "))
+           (denote-templates `((web . ,(vs/web-front-matter type slug draft)))))
+      (denote title keywords 'org denote-directory nil 'web)))
+
+  (defhydra hydra-web-note (:color blue :hint nil)
+    "
+    ^New web note^
+    ^------------^
+    _w_: Writing (blog post)
+    _p_: Project
+    _m_: Misc
+    _a_: Page (About, …)
+    _q_: Quit
+    "
+    ("w" (vs/denote-web-new 'writing))
+    ("p" (vs/denote-web-new 'project))
+    ("m" (vs/denote-web-new 'misc))
+    ("a" (vs/denote-web-new 'page))
+    ("q" nil))
+
+  (global-set-key (kbd "C-c n w") 'hydra-web-note/body)
+#+end_src
+
+* 9 PDF
 #+begin_src emacs-lisp
   ;; Install poppler for pdf tools
   ;;brew install poppler automake autoconf pkg-config
@@ -1304,7 +1765,31 @@ Verify the sub directory path to copy the path
 
 #+end_src
 
-* RSS Reader (elfeed)
+** Link to a PDF from Org
+#+begin_src emacs-lisp
+  (defun vs_org/link_pdf ()
+    "Insert an Org link to a PDF, asking for the book title as its description.
+  If the current line is just a path to an existing PDF, turn it into the link;
+  otherwise prompt for the PDF file."
+    (interactive)
+    (let* ((line (string-trim (buffer-substring-no-properties
+                               (line-beginning-position) (line-end-position))))
+           (on-path (and (string-suffix-p ".pdf" line t)
+                         (file-exists-p (expand-file-name line))))
+           (file (if on-path
+                     (expand-file-name line)
+                   (read-file-name "PDF: " vs_path/area nil t nil
+                                   (lambda (f) (or (file-directory-p f)
+                                                   (string-suffix-p ".pdf" f t))))))
+           (title (read-string "Book title: "
+                               (capitalize (replace-regexp-in-string
+                                            "[_-]" " " (file-name-base file))))))
+      (when on-path
+        (delete-region (line-beginning-position) (line-end-position)))
+      (insert (org-link-make-string (concat "pdf:" (abbreviate-file-name file)) title))))
+#+end_src
+
+* 10 Feeds (elfeed)
 - Why?
   Read engineering blogs in Emacs, side by side with the entry list.
 - How?
@@ -1321,7 +1806,7 @@ Verify the sub directory path to copy the path
   Dropbox would create a conflicted copy of =index=.
 
 #+begin_src emacs-lisp
-  (defvar vs_elfeed/feeds-file "~/emacs_config/feeds.org"
+  (defvar vs_elfeed/feeds-file vs_path/feeds
     "elfeed-org file with the feed subscriptions.")
 
   (defvar vs_elfeed/default-filter "@2-weeks-ago +unread "
@@ -1332,7 +1817,7 @@ Verify the sub directory path to copy the path
     :commands (elfeed)
     :init
     ;; Must be set before the DB is first loaded
-    (setq elfeed-db-directory (expand-file-name "~/Dropbox/projects/elfeed"))
+    (setq elfeed-db-directory (expand-file-name vs_path/elfeed))
     :config
     (setq-default elfeed-search-filter vs_elfeed/default-filter)
     (define-key elfeed-search-mode-map (kbd "j") #'next-line)
@@ -1529,7 +2014,7 @@ Verify the sub directory path to copy the path
   directory so no project CLAUDE.md or workspace is picked up.
 
 #+begin_src emacs-lisp
-  (defvar vs_review/file "~/Dropbox/projects/elfeed/feed_review.org"
+  (defvar vs_review/file (concat vs_path/elfeed "/feed_review.org")
     "Org file collecting prompts and answers about feed articles.")
 
   (defvar vs_review/backend 'claude
@@ -1706,431 +2191,8 @@ Verify the sub directory path to copy the path
     (find-file vs_review/file))
 #+end_src
 
-* Note Taking Packages
-** Denote Package
-Use the package to capture the notes
-#+begin_src emacs-lisp
-  (use-package denote
-    :ensure t)
-  
-  (setq denote-directory (expand-file-name "~/Dropbox/plain_docs/area/v1/denote/notes"))
-  (setq denote-save-buffer-after-creation nil)
-  (setq denote-known-keywords '("emacs" "philosophy" "economics" "orgmode" "functionalProgramming" "project"))
-  ;; org-archive files keep their source note's identifier; hide them from
-  ;; Denote prompts, links and `denote-directory-files'.
-  (setq denote-excluded-files-regexp "\\.org_archive\\'")
-  ;; org LaTeX previews in ltximg/ are named after their note, so they carry
-  ;; its identifier too.
-  (setq denote-excluded-directories-regexp "\\`ltximg\\'")
-
-  (add-hook 'dired-mode-hook #'denote-dired-mode)
-
-  (let ((map global-map))
-    (define-key map (kbd "C-c n n") #'denote)
-    (define-key map (kbd "C-c n l") #'vs_denote/dired_open)
-    (define-key map (kbd "C-c n r") #'denote-dired-rename-file))
-
-  ;; Now we use our function to sluggify titles without affecting their
-  ;; letter casing.
-  ;;(setq denote-file-name-slug-functions
-  ;;      '((title . my-denote-sluggify-title) ; our function here
-  ;;        (signature . denote-sluggify-signature)
-  ;;        (keyword . identity)))
-
-  ;;;; Our variant of the above, which does the same thing except from
-  ;;;; downcasing the string.
-  ;;(defun my-denote-sluggify-title (str)
-  ;;  "Make STR an appropriate slug for title."
-  ;;  (denote--slug-hyphenate (denote--slug-no-punct str)))
-
-  (defun vs_denote/dired_open ()
-    "Short cut to open the notes folder in dired."
-    (interactive)
-    (dired denote-directory))
-#+end_src
-
-** Denote Helpers
-- **Navigation**
-  #+begin_src emacs-lisp
-    ;; M-x package-refresh-contents - to refresh the contents
-
-    ;; The `vertico' package applies a vertical layout to the minibuffer.
-    ;; It also pops up the minibuffer eagerly so we can see the available
-    ;; options without further interactions.  This package is very fast
-    ;; and "just works", though it also is highly customisable in case we
-    ;; need to modify its behaviour.
-    ;;
-    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:cff33514-d3ac-4c16-a889-ea39d7346dc5
-    (use-package vertico
-        :ensure t
-        :config
-        (setq vertico-cycle t)
-        (setq vertico-resize nil)
-        (vertico-mode 1))
-
-    ;; The `marginalia' package provides helpful annotations next to
-    ;; completion candidates in the minibuffer.  The information on
-    ;; display depends on the type of content.  If it is about files, it
-    ;; shows file permissions and the last modified date.  If it is a
-    ;; buffer, it shows the buffer's size, major mode, and the like.
-    ;;
-    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:bd3f7a1d-a53d-4d3e-860e-25c5b35d8e7e
-    (use-package marginalia
-        :ensure t
-        :config
-        (marginalia-mode 1))
-
-    ;; The `orderless' package lets the minibuffer use an out-of-order
-    ;; pattern matching algorithm.  It matches space-separated words or
-    ;; regular expressions in any order.  In its simplest form, something
-    ;; like "ins pac" matches `package-menu-mark-install' as well as
-    ;; `package-install'.  This is a powerful tool because we no longer
-    ;; need to remember exactly how something is named.
-    ;;
-    ;; Note that Emacs has lots of "completion styles" (pattern matching
-    ;; algorithms), but let us keep things simple.
-    ;;
-    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:7cc77fd0-8f98-4fc0-80be-48a758fcb6e2
-    (use-package orderless
-        :ensure t
-        :config
-        (setq completion-styles '(orderless basic)))
-
-    ;; The `embark' package lets you target the thing or context at point
-    ;; and select an action to perform on it.  Use the `embark-act'
-    ;; command while over something to find relevant commands.
-    ;;
-    ;; When inside the minibuffer, `embark' can collect/export the
-    ;; contents to a fully fledged Emacs buffer.  The `embark-collect'
-    ;; command retains the original behaviour of the minibuffer, meaning
-    ;; that if you navigate over the candidate at hit RET, it will do what
-    ;; the minibuffer would have done.  In contrast, the `embark-export'
-    ;; command reads the metadata to figure out what category this is and
-    ;; places them in a buffer whose major mode is specialised for that
-    ;; type of content.  For example, when we are completing against
-    ;; files, the export will take us to a `dired-mode' buffer; when we
-    ;; preview the results of a grep, the export will put us in a
-    ;; `grep-mode' buffer.
-    ;;
-    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:61863da4-8739-42ae-a30f-6e9d686e1995
-    (use-package embark
-        :ensure t
-        :bind (("C-." . embark-act)
-            :map minibuffer-local-map
-            ("C-c C-c" . embark-collect)
-            ("C-c C-e" . embark-export)))
-
-    (use-package consult
-        :ensure t
-        :bind (;; A recursive grep
-            ("M-s M-g" . consult-grep)
-            ;; Search for files names recursively
-            ("M-s M-f" . consult-find)
-            ;; Search through the outline (headings) of the file
-            ("M-s M-o" . consult-outline)
-            ;; Search the current buffer
-            ("M-s M-l" . consult-line)
-            ;; Switch to another buffer, or bookmarked file, or recently
-            ;; opened file.
-            ("M-s M-b" . consult-buffer)))
-    ;; The `embark-consult' package is glue code to tie together `embark'
-    ;; and `consult'.
-    (use-package embark-consult
-        :ensure t)
-
-    ;; The `wgrep' packages lets us edit the results of a grep search
-    ;; while inside a `grep-mode' buffer.  All we need is to toggle the
-    ;; editable mode, make the changes, and then type C-c C-c to confirm
-    ;; or C-c C-k to abort.
-    ;;
-    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:9a3581df-ab18-4266-815e-2edd7f7e4852
-    (use-package wgrep
-        :ensure t
-        :bind ( :map grep-mode-map
-                ("e" . wgrep-change-to-wgrep-mode)
-                ("C-x C-q" . wgrep-change-to-wgrep-mode)
-                ("C-c C-c" . wgrep-finish-edit)))
-
-    ;; The built-in `savehist-mode' saves minibuffer histories.  Vertico
-    ;; can then use that information to put recently selected options at
-    ;; the top.
-    ;;
-    ;; Further reading: https://protesilaos.com/emacs/dotemacs#h:25765797-27a5-431e-8aa4-cc890a6a913a
-    (savehist-mode 1)
-
-    ;; The built-in `recentf-mode' keeps track of recently visited files.
-    ;; You can then access those through the `consult-buffer' interface or
-    ;; with `recentf-open'/`recentf-open-files'.
-    ;;
-    ;; I do not use this facility, because the files I care about are
-    ;; either in projects or are bookmarked.
-    (recentf-mode 1)
-
-    #+end_src
-- **Silo Navigation**
- #+begin_src emacs-lisp
-
-   ;;(setq consult-notes-file-dir-sources
-   ;;   `(("Denote Notes"  ?d ,(denote-directory))
-   ;;     ("Books"  ?b "~/Documents/books/")))
-   ;;
-   ;; (straight-use-package
-   ;;'(consult-denote :repo "protesilaos/consult-denote"))
-   ;;(use-package consult-denote
-   ;;    :ensure t)
-
-   (setq consult-notes-file-dir-sources
-         `(("Denote Notes"  ?d ,(denote-directory))
-           ("Web"  ?w "~/Dropbox/plain_docs/publish/web/")))
-
-   ;; Consult follows the Denote silo you're in.
-   ;; Inside a silo listed in `vs/denote-silos' (or a subfolder), consult and
-   ;; denote use that silo; everywhere else they use the global
-   ;; `denote-directory' (the notes dir). The web silo's .dir-locals.el sets
-   ;; `denote-directory' for denote; this makes consult do the same.
-   (defvar vs/denote-silos '("~/Dropbox/plain_docs/publish/web/")
-     "Extra Denote silos besides the global `denote-directory'.")
-
-   (defun vs/denote-current-silo ()
-     "Silo containing `default-directory', else the global notes directory."
-     (let ((here (expand-file-name default-directory)))
-       (or (seq-find (lambda (silo) (file-in-directory-p here silo))
-                     (mapcar #'expand-file-name vs/denote-silos))
-           (file-name-as-directory (default-value 'denote-directory)))))
-
-   (defun vs/consult-find-silo (&optional arg)
-     "`consult-find' in the current silo. With C-u, prompt for a directory."
-     (interactive "P")
-     (consult-find (if arg t (vs/denote-current-silo))))
-
-   (defun vs/consult-grep-silo (&optional arg)
-     "`consult-grep' in the current silo. With C-u, prompt for a directory."
-     (interactive "P")
-     (consult-grep (if arg t (vs/denote-current-silo))))
-
-   (global-set-key (kbd "M-s M-f") #'vs/consult-find-silo)
-   (global-set-key (kbd "M-s M-g") #'vs/consult-grep-silo)
-    #+end_src
-
-- **Tag Search**
-  #+begin_src emacs-lisp
-    (defun vs/denote-list-files-by-tag (tag)
-      "Create an org-mode buffer listing all denote files with the given TAG.
-    When called interactively, prompts for the tag."
-      (interactive (list (read-string "Tag to list: " "system")))
-      ;; TODO: replace the "_%s\\b" regexp so TAG only matches a whole
-      ;; keyword (followed by another keyword or the extension).
-      (let* ((files (denote-directory-files (format "_%s\\b" tag)))
-             (buf (get-buffer-create (format "*Denote Tag: %s*" tag))))
-        (with-current-buffer buf
-          (erase-buffer)
-          (org-mode)
-          (insert (format "#+TITLE: Denote files tagged with '%s'\n\n" tag))
-          (if files
-              (dolist (file files)
-                (let ((title (denote-retrieve-title-or-filename file 'org))
-                      (id (denote-retrieve-filename-identifier file)))
-                  (insert (format "- [[denote:%s][%s]]\n" id title))))
-            (insert "No files found with this tag.\n"))
-          (goto-char (point-min)))
-        (pop-to-buffer buf)))
-
-    (let ((map global-map))
-      (define-key map (kbd "C-c n t") #'vs/denote-list-files-by-tag))
-  #+end_src
-
-** Web Silo Templates
-Create notes in the web silo (~/Dropbox/plain_docs/publish/web/) with the
-ox-hugo front matter for each part of the site. =publish.el= exports them.
-
-- =C-c n w= opens a menu: =w= Writing, =p= Project, =m= Misc, =a= Page
-- =M-x vs/denote-web-new= asks for the type instead
-
-Each command prompts for the title and keywords (as =denote= does), then
-asks whether to start as a draft. Denote writes =#+title=, =#+date=,
-=#+filetags= and =#+identifier=; the template adds the ox-hugo lines below
-them. The URL slug comes from the title (=publish.el= derives it); a Page
-asks for its slug because it becomes a top-level URL such as =/aboutme/=.
-
-#+begin_src emacs-lisp
-  (defvar vs/web-note-types
-    '((writing "posts"    "Blog post, listed on the home page (Writing)")
-      (project "projects" "Entry on the Project page")
-      (misc    "misc"     "Note on the Misc page")
-      (page    "/"        "Standalone page at the site root, e.g. /aboutme/"))
-    "Web silo note types: (TYPE HUGO-SECTION DESCRIPTION).")
-
-  (defun vs/web-front-matter (type slug draft)
-    "ox-hugo keywords for a TYPE note, inserted below Denote's front matter.
-  SLUG, when non-nil, sets the exported file name; DRAFT keeps it unpublished."
-    (concat (format "#+hugo_section: %s\n" (nth 1 (assq type vs/web-note-types)))
-            (when slug (format "#+export_file_name: %s\n" slug))
-            (when draft "#+hugo_draft: true\n")
-            "\n"))
-
-  (defun vs/web-read-type ()
-    "Ask for a key of `vs/web-note-types', showing each type's description."
-    (let ((completion-extra-properties
-           (list :annotation-function
-                 (lambda (c) (concat "  " (nth 2 (assq (intern c) vs/web-note-types)))))))
-      (intern (completing-read "Web note type: "
-                               (mapcar (lambda (e) (symbol-name (car e))) vs/web-note-types)
-                               nil t))))
-
-  (defun vs/denote-web-new (type)
-    "Create a TYPE note in the web silo with its ox-hugo front matter.
-  TYPE is a key of `vs/web-note-types'."
-    (interactive (list (vs/web-read-type)))
-    (let* ((denote-directory (car vs/denote-silos))
-           ;; Suggest only keywords already used in the web silo (Hugo tags),
-           ;; not the notes vocabulary in the global `denote-known-keywords'.
-           (denote-known-keywords nil)
-           (denote-infer-keywords t)
-           (title (denote-title-prompt))
-           (keywords (denote-keywords-prompt))
-           (slug (when (eq type 'page)
-                   (read-string "URL slug: " (denote-sluggify 'title title))))
-           (draft (y-or-n-p "Start as a draft (remove #+hugo_draft to publish)? "))
-           (denote-templates `((web . ,(vs/web-front-matter type slug draft)))))
-      (denote title keywords 'org denote-directory nil 'web)))
-
-  (defhydra hydra-web-note (:color blue :hint nil)
-    "
-    ^New web note^
-    ^------------^
-    _w_: Writing (blog post)
-    _p_: Project
-    _m_: Misc
-    _a_: Page (About, …)
-    _q_: Quit
-    "
-    ("w" (vs/denote-web-new 'writing))
-    ("p" (vs/denote-web-new 'project))
-    ("m" (vs/denote-web-new 'misc))
-    ("a" (vs/denote-web-new 'page))
-    ("q" nil))
-
-  (global-set-key (kbd "C-c n w") 'hydra-web-note/body)
-#+end_src
-
-** Org-Config for Calender Workflow
-
-- Plan Day
-- Export the Planner in Calender
-- Calender Prmpting to  
-
-#+begin_src emacs-lisp
-  (setq org-icalendar-include-todo t
-      org-icalendar-use-scheduled '(todo-start event-if-todo)
-      org-icalendar-use-deadline '(todo-due event-if-todo)
-      org-icalendar-categories '(all-tags category)
-      org-icalendar-with-timestamps 'active)
-#+end_src
-
-** org-download
-- Package to copy paste images from clipboard
-- How to use ti
-#+begin_src emacs-lisp
-  ; Prereq - brew insall pngpaste 
-  ; org-downaload package
-  (use-package org-download
-    :after org
-    :config
-    (org-download-enable)
-    :custom
-    (org-download-method 'directory)
-    (org-download-image-dir "~/area/images")
-    (org-download-heading-lvl nil)
-    (org-download-timestamp "%Y%m%d-%H%M%S_")
-    (org-download-backend 'url-retrieve)
-    (org-download-screenshot-method "/opt/homebrew/bin/pngpaste %s")
-    ;; Absolute image links, so exports outside the note's dir (/tmp) find them
-    (org-download-abbreviate-filename-function #'expand-file-name)
-    :bind
-;Ctrl-Option-y
-    ("C-M-y" . org-download-screenshot) 
-    :config
-    (require 'org-download))
-
-  ;; Org reads the FIRST :width among the image's #+ATTR_* lines, so a
-  ;; second tag stacked under an old one is ignored. Update in place instead.
-  ;; Needs `org-image-actual-width' nil (set in the org use-package above).
-  (defun vs_org/set-image-width (width)
-    "Set the #+ATTR_ORG: :width of the image at point and redisplay it."
-    (interactive "sImage width (e.g., 400 or 50%%): ")
-    (let ((par (org-element-lineage (org-element-context) '(paragraph) t)))
-      (unless par (user-error "Point is not on an image link"))
-      (save-excursion
-        (goto-char (org-element-property :begin par))
-        ;; Point is now on the first #+ATTR_* line (or the link if none).
-        (if (re-search-forward "^[ \t]*#\\+attr_org:.*?:width +\\(\\S-+\\)"
-                               (org-element-property :post-affiliated par) t)
-            (replace-match width t t nil 1)
-          ;; Insert on top, ahead of any #+ATTR_HTML :width, so it wins.
-          (insert (format "#+ATTR_ORG: :width %s\n" width))))
-      (org-redisplay-inline-images)))
-
-#+end_src
-
-Older notes still have relative image links (=file:../../area/images/...=).
-They resolve from the note in Emacs, but an HTML export to /tmp resolves them
-from /tmp and the images break. Rewrite them to absolute paths in the export
-copy only; the note itself is untouched.
-#+begin_src emacs-lisp
-  (defun vs_org/export_absolute_file_links (backend)
-    "In an HTML export, turn relative file: links into absolute paths.
-  Runs on the export copy of the buffer, whose `default-directory' is the note's."
-    (when (org-export-derived-backend-p backend 'html)
-      (goto-char (point-min))
-      (while (re-search-forward "\\[\\[file:\\(\\.\\.?/[^]]+\\)\\]" nil t)
-        (replace-match (expand-file-name (match-string 1)) t t nil 1))))
-
-  (with-eval-after-load 'ox
-    (add-hook 'org-export-before-parsing-functions #'vs_org/export_absolute_file_links))
-#+end_src
-
-** Tikz packages
-
-PreReq to run the workflow
-- brew install imagemagick
-- brew install ghostscript
-#+begin_src emacs-lisp
-  (use-package texfrag
-    :ensure t
-    :hook (org-mode . texfrag-mode) ;; Enable texfrag-mode in Org mode
-    :config
-    ;; Optional: Set additional LaTeX header for Org mode
-    (setq texfrag-org-add-to-header "\\usepackage{amsmath,amssymb}")
-    
-    ;; Optional: Adjust scaling factor for previews
-    (setq texfrag-scale 1.5)
-    ;; texfrag-mode forces `org-html-with-latex' to dvipng in every Org buffer,
-    ;; so HTML export shells out to latex+dvipng per fragment and fails on any
-    ;; fragment it can't render. Keep texfrag for in-buffer previews, but
-    ;; export math with MathJax (the Org default) instead.
-    (add-hook 'texfrag-mode-hook
-              (lambda () (setq-local org-html-with-latex t))))
-
-  (setq org-latex-create-formula-image-program 'imagemagick)
-  (add-to-list 'org-latex-packages-alist '("" "tikz" t))
-
- (eval-after-load "preview"
-  '(add-to-list 'preview-default-preamble "\\PreviewEnvironment{tikzpicture}" t))
-
-#+end_src
-
-** Mermaid diagram
-- Install first mermaid cli - brew install mermaid-cli
-;;#+begin_src emacs-lisp
-  (use-package ob-mermaid
-    :ensure t)
-  ;; Configure mermaid
-  (setq ob-mermaid-cli-path "/usr/local/bin/mmdc")
-  (org-babel-do-load-languages 'org-babel-load-languages '((mermaid . t)))
-
-;;#+end_src
-
-* Tasklist
+* Backlog
+Tasks, and disabled experiments. Nothing below is tangled.
 ** TODO Remove unused package and cleanup the clutter
 - [ ] Org Habit With Heatmap
 ;;#+BEGIN_SRC emacs-lisp
@@ -2156,57 +2218,14 @@ PreReq to run the workflow
  ;; (org-heatmap-mode))
 
 ;;#+END_SRC
+
 ** TODO Clean up org capture templates
 - [ ] Use of Hydra package to fix the templates unified template with sections 
-  ;; Org capture template
-  (setq org-capture-templates
-        '(("c" "Capture Company, Task, Book, Media")
-          ("cj" "Company entry" entry
-           (file+headline "~/area/v1/denote/notes/capture_companies.org" "Company")
-           (file "~/templates/tpl_company.txt")
-           :empty-lines-before 1)
-          ("ct" "TODO entry" entry
-           (file+headline "~/backlog/backlog.org" "Backlog")
-           (file "~/templates/tpl_todo.txt")
-           :empty-lines-before 1)
-          ("cb" "Add Book to Read/Listen" entry
-           (file+headline "~/area/v1/denote/notes/capture_books.org" "Books To Read/Listen")
-           (file "~/templates/tpl_book.txt")
-           :empty-lines-before 1)
-          ("cm" "Media to Watch/Listen" entry
-           (file+headline "~/area/v1/denote/notes/capture_media.org" "Media to Watch/Listen")
-           (file "~/templates/tpl_media.txt")
-           :empty-lines-before 1)
-          ("cl" "Bookmark" entry
-           (file+headline "~/backlog/bookmark.org" "Bookmarks")
-           (file "~/templates/tpl_bookmark.txt")
-           :empty-lines-before 1)
-          ("cy" "Things to Buy" entry
-           (file+headline "~/backlog/things_to_buy.org" "Things To Buy")
-           (file "~/templates/tpl_buy.txt")
-           :empty-lines-before 1)
+- [ ] Errands: create =~/backlog/errands.org= and =~/templates/tpl_errands.txt=, then add to =org-capture-templates=
           ("ce" "Errands" entry
            (file+headline "~/backlog/errands.org" "Errands")
            (file "~/templates/tpl_errands.txt")
            :empty-lines-before 1)
-          ("n" "TidBits/Ideas/Anec")
-          ("na" "Anec/Quotes Tidbits One-liner" entry
-           (file+headline "~/area/v1/denote/notes/capture_quotes.org" "Quotes/Anecdotes")
-           (file "~/templates/tpl_quote.txt") :empty-lines-before 1)
-          ("ni" "Add Idea to Marketplace" entry
-           (file+headline "~/area/v1/denote/notes/capture_ideas.org" "Idea MarketPlace")
-           (file "~/templates/tpl_idea.txt")
-           :empty-lines-before 1)
-          ("j" "Create Daily Journal" entry 
-           (file+function "~/area/v1/denote/notes/20241201T173755--Journal__daily_journal.org" org-reverse-datetree-goto-date-in-file) "* %?\nEntered on %U\n  %i\n  %a")
-          ("w" "Watch Later" entry
-           (file+headline "~/area/v1/denote/notes/capture_youtube.org" "Media to Watch/Listen")
-           (file "~/templates/tpl_yt.txt")
-           :empty-lines-before 1)
-          ("b" "Backlog" entry
-           (file+headline "~/backlog/backlog.org" "Backlog")
-           (file "~/templates/tpl_todo.txt")
-           :empty-lines-before 1)))
 
 ** TODO Fix and finalize the theme vs fonts [0/2][0%]
 - [ ] Understand the difference between nano font and operani theme
@@ -2215,11 +2234,43 @@ PreReq to run the workflow
 - [ ] Understand the package and read the code and understand how to use it
 - [ ] Use the Hydra to automate the workflows to open browser
 - [ ] Open all applications and web pages and different types web application
-   
-* Header
-#+TITLE: My Emacs Configuration
-#+STARTUP: hidestars overview inlineimages
-#+AUTHOR: Vikram@Rootid
-#+EMAIL: hello@vikram.com
-#+ARCHIVE: ~/org_archive/%s_archive::
-#+PROPERTY: header-args :tangle ~/.emacs.el
+
+** Palimpsest and org-ql
+;; Test palimpsest to move contetn at the end
+(add-hook 'text-mode-hook 'palimpsest-mode)
+
+;;#+begin_src emacs-lisp
+;;(use-package org-ql
+;;  :ensure t)
+;;
+;;#+end_src
+
+** Modus themes from the local checkout
+  ;; TODO - Additional config https://protesilaos.com/emacs/modus-themes#h:f0f3dbcb-602d-40cf-b918-8f929c441baf
+  (add-to-list 'load-path "~/dotfiles/packages/emacs/emacs_themes/modus-themes")
+  (load-theme 'modus-operandi)            ; Light theme
+
+** Use of Nano
+;;#+BEGIN_SRC emacs-lisp
+  (straight-use-package
+   '(nano :type git :host github :repo "rougier/nano-emacs"))
+
+  ;;(use-package nano
+  ;;  :ensure t)
+
+  ;;(set-face-attribute 'bold nil :weight 'bold :height 160)
+  (setq nano-font-family-monospaced "Roboto Mono")
+  (set-face-attribute 'default nil :height 148)
+
+;;#+END_SRC
+
+** Mermaid diagram
+- Install first mermaid cli - brew install mermaid-cli
+;;#+begin_src emacs-lisp
+  (use-package ob-mermaid
+    :ensure t)
+  ;; Configure mermaid
+  (setq ob-mermaid-cli-path "/usr/local/bin/mmdc")
+  (org-babel-do-load-languages 'org-babel-load-languages '((mermaid . t)))
+
+;;#+end_src

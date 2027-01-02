@@ -789,6 +789,107 @@ and warns about anything else, so set the tab stops instead.
   ;;(define-key global-map (kbd "C-c a") #'org-agenda-current-buffer)
 #+end_src
 
+*** Linked task clocking and TODO sync
+Proxy a task in another Org file (e.g. a daily plan) with an =[[id:...][...]]= link
+copied via =C-c i= (or an explicit =:LINKED_ID:= property). Clocking in/out or
+changing TODO states on the proxy heading forwards to the original task while
+leaving normal unlinked tasks and plain-note links untouched.
+
+#+begin_src emacs-lisp
+  (defvar vs_org/syncing-linked-task nil
+    "Non-nil while syncing TODO states across linked Org headings.")
+
+  (defun vs_org/get-linked-task-marker ()
+    "If current heading proxies another TODO task via :LINKED_ID: or [[id:...]], return its marker."
+    (when (derived-mode-p 'org-mode)
+      (save-excursion
+        (org-back-to-heading t)
+        (let* ((here-buf (current-buffer))
+               (here-pos (point))
+               (explicit-id (org-entry-get nil "LINKED_ID"))
+               (target-id (or explicit-id
+                              (let ((heading (org-get-heading t t t t)))
+                                (when (and heading
+                                           (string-match "\\[\\[id:\\([^]]+\\)\\]" heading))
+                                  (match-string 1 heading)))))
+               (m (and target-id (org-id-find target-id 'marker))))
+          (if (and m
+                   (marker-buffer m)
+                   (not (and (eq (marker-buffer m) here-buf)
+                             (= (marker-position m) here-pos)))
+                   ;; Only treat [[id:...]] as a task proxy when :LINKED_ID: is explicit
+                   ;; or the target heading itself has a TODO/DONE keyword.
+                   (or explicit-id
+                       (org-with-point-at m (org-get-todo-state))))
+              m
+            (when m (move-marker m nil))
+            nil)))))
+
+  (defun vs_org/clock-in-linked-advice (orig-fn &optional select start-time)
+    "Clock into the linked target task when on a proxy heading; otherwise clock in normally."
+    (if-let* ((m (and (null select) (vs_org/get-linked-task-marker))))
+        (unwind-protect
+            (org-with-point-at m
+              (funcall orig-fn select start-time)
+              (when (buffer-file-name) (save-buffer)))
+          (move-marker m nil))
+      (funcall orig-fn select start-time)))
+
+  (defun vs_org/clock-out-linked-advice (orig-fn &optional switch-to-state fail-quietly at-time)
+    "Clock out normally; if the clocked task lived in another file, save it and sync state back."
+    (let* ((clocking (and (fboundp 'org-clocking-p) (org-clocking-p)))
+           (clock-buf (and clocking (org-clocking-buffer)))
+           (hd-marker (and clocking (bound-and-true-p org-clock-hd-marker)))
+           (clock-hd (and hd-marker (marker-buffer hd-marker) (copy-marker hd-marker)))
+           (proxy-m (vs_org/get-linked-task-marker)))
+      (unwind-protect
+          (progn
+            (funcall orig-fn switch-to-state fail-quietly at-time)
+            (when (and clock-buf (buffer-live-p clock-buf)
+                       (not (eq clock-buf (current-buffer)))
+                       (buffer-file-name clock-buf))
+              (with-current-buffer clock-buf
+                (save-buffer)))
+            (when (and proxy-m clock-hd
+                       (eq (marker-buffer proxy-m) (marker-buffer clock-hd))
+                       (= (marker-position proxy-m) (marker-position clock-hd)))
+              (let ((target-state (org-with-point-at clock-hd (org-get-todo-state)))
+                    (vs_org/syncing-linked-task t)
+                    (org-log-done (if (eq org-log-done 'note) 'time org-log-done)))
+                (when (and target-state (not (equal (org-get-todo-state) target-state)))
+                  (org-todo target-state)))))
+        (when clock-hd (move-marker clock-hd nil))
+        (when proxy-m (move-marker proxy-m nil)))))
+
+  (defun vs_org/sync-todo-to-linked-id ()
+    "Sync TODO state changes (e.g. DONE) from a proxy heading to the linked original task."
+    (when (and (not vs_org/syncing-linked-task) (bound-and-true-p org-state))
+      (when-let* ((m (vs_org/get-linked-task-marker)))
+        (unwind-protect
+            (let ((vs_org/syncing-linked-task t)
+                  (new-state org-state)
+                  (org-log-done (if (eq org-log-done 'note) 'time org-log-done)))
+              (org-with-point-at m
+                (unless (equal (org-get-todo-state) new-state)
+                  (org-todo new-state))
+                (when (buffer-file-name) (save-buffer))))
+          (move-marker m nil)))))
+
+  (defun vs_org/enable-linked-task-sync ()
+    "Enable clock-in/clock-out redirection and TODO state sync for linked Org tasks."
+    (advice-add 'org-clock-in :around #'vs_org/clock-in-linked-advice)
+    (advice-add 'org-clock-out :around #'vs_org/clock-out-linked-advice)
+    (add-hook 'org-after-todo-state-change-hook #'vs_org/sync-todo-to-linked-id))
+
+  (defun vs_org/disable-linked-task-sync ()
+    "Disable clock-in/clock-out redirection and TODO state sync for linked Org tasks."
+    (advice-remove 'org-clock-in #'vs_org/clock-in-linked-advice)
+    (advice-remove 'org-clock-out #'vs_org/clock-out-linked-advice)
+    (remove-hook 'org-after-todo-state-change-hook #'vs_org/sync-todo-to-linked-id))
+
+  (vs_org/enable-linked-task-sync)
+#+end_src
+
 *** Create a Schedule
 #+begin_src emacs-lisp
   ;; 1. Define your customizable list of templates
